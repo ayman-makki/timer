@@ -84,7 +84,8 @@
     value.classList.add("countdown-value");
     value.setAttribute("aria-hidden", "true");
     value.setAttribute("focusable", "false");
-    element.append(node("span", "countdown-unit", label), value);
+    if (label) element.append(node("span", "countdown-unit", label));
+    element.append(value);
     return { element, value, digits: [], text: "" };
   }
 
@@ -92,11 +93,15 @@
     const text = String(amount);
     if (part.text === text) return;
     if (part.digits.length !== text.length) {
+      const grouped = !text.includes(":");
+      let offset = 0;
       part.digits = Array.from(text, (_, index) => {
         const digit = document.createElementNS(svgNamespace, "g");
-        const gaps = Math.floor((text.length - 1) / 3) - Math.floor((text.length - index - 1) / 3);
-        digit.setAttribute("transform", `translate(${index * 46 + gaps * 22} 0)`);
-        for (const points of segmentShapes) {
+        const colon = text[index] === ":";
+        if (grouped && index > 0 && (text.length - index) % 3 === 0) offset += 22;
+        digit.setAttribute("transform", `translate(${offset} 0)`);
+        offset += colon ? 20 : 46;
+        for (const points of colon ? ["5,25 10,20 15,25 10,30", "5,57 10,52 15,57 10,62"] : segmentShapes) {
           const segment = document.createElementNS(svgNamespace, "polygon");
           segment.setAttribute("points", points);
           digit.append(segment);
@@ -104,14 +109,14 @@
         return digit;
       });
       part.value.replaceChildren(...part.digits);
-      const width = text.length * 46 - 6 + Math.floor((text.length - 1) / 3) * 22;
+      const width = offset - 6;
       part.value.setAttribute("viewBox", `0 0 ${width} 82`);
       part.value.setAttribute("width", String(width * 54 / 82));
       part.value.setAttribute("height", "54");
     }
     for (let index = 0; index < text.length; index++) {
       if (part.text.length === text.length && part.text[index] === text[index]) continue;
-      const segments = digitSegments[Number(text[index])];
+      const segments = text[index] === ":" ? "11" : digitSegments[Number(text[index])];
       Array.from(part.digits[index].children).forEach((segment, position) => {
         segment.setAttribute("class", segments[position] === "1" ? "segment lit" : "segment");
       });
@@ -122,7 +127,14 @@
   function updateClock(card, seconds) {
     const amounts = units.map((unit) => Math.floor(seconds / unit.seconds));
     amounts.forEach((amount, index) => updateClockPart(card.parts[index], amount));
-    const description = amounts.map((amount, index) => `${formatWhole(amount)} ${units[index].label}`).join(", ");
+    const whole = Math.floor(seconds);
+    const hours = Math.floor(whole / 3600) % 24;
+    const minutes = Math.floor(whole / 60) % 60;
+    const remainder = whole % 60;
+    const time = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+    updateClockPart(card.time, time);
+    const description = amounts.map((amount, index) => `${formatWhole(amount)} ${units[index].label}`).join(", ")
+      + `, ${hours} h ${minutes} min ${remainder} s`;
     if (card.readable.textContent !== description) card.readable.textContent = description;
   }
 
@@ -157,14 +169,16 @@
         const face = node("div", "clock-face");
         face.setAttribute("aria-hidden", "true");
         const parts = units.map((unit) => createClockPart(unit.label));
-        face.append(...parts.map((part) => part.element));
+        const time = createClockPart();
+        time.element.classList.add("clock-time");
+        face.append(...parts.map((part) => part.element), time.element);
         const complete = node("div", "clock-complete");
         complete.hidden = true;
         complete.append(node("strong", "", "Le moment est là !"), node("span", "", "L’attente est terminée. Profitez de l’instant."));
         count.append(readable, face, complete);
         main.append(count);
         element.append(top, main);
-        card = { element, title, target, remove, face, readable, complete, parts, finished: null };
+        card = { element, title, target, remove, face, readable, complete, parts, time, finished: null };
         cards.set(timer.id, card);
         $("timers").insertBefore(element, $("add-timer"));
       }
