@@ -66,6 +66,39 @@ class TimerTests(unittest.TestCase):
         self.assertEqual(self.post("/api/timers", body).status_code, 410)
         self.assertEqual(self.client.get("/api/timers").json["timers"], [])
 
+    def test_life_calendar_replay_keeps_deductions_and_leap_day_horizon(self):
+        life = dict(birth_date="2000-02-29", lifespan=85, sleep_minutes=450,
+                    eating_minutes=75, hygiene_minutes=30)
+        body = dict(id="1df423de9a82405697097a9342cae1ba", title="Life",
+                    created_at="2025-05-01T12:00:00.000Z", life=life)
+        response = self.post("/api/timers", body)
+        self.assertEqual(response.status_code, 201)
+        expected = dict(**body, ends_at="2085-02-28T00:00:00.000Z")
+        self.assertEqual(response.json["timer"], expected)
+        self.client = create_app(self.config).test_client()
+        self.assertEqual(self.post("/api/timers", body).json["timer"], expected)
+        changed = {**life, "sleep_minutes": 480}
+        self.assertEqual(self.post("/api/timers", {**body, "life": changed}).status_code, 409)
+        self.assertEqual(self.client.get("/api/timers").json["timers"], [expected])
+        self.client.delete("/api/timers/" + body["id"], json={}, headers=HEADERS)
+        self.assertEqual(self.post("/api/timers", body).status_code, 410)
+
+    def test_life_calendar_optional_minutes_and_daily_limit(self):
+        life = dict(birth_date="2000-01-01", lifespan=90)
+        response = self.post("/api/timers", dict(title="Life", life=life))
+        self.assertEqual(response.json["timer"]["life"],
+                         dict(**life, sleep_minutes=0, eating_minutes=0, hygiene_minutes=0))
+        for invalid in ({"birth_date": "2001-02-29"}, {"birth_date": "9999-01-01"},
+                        {"lifespan": 0}, {"lifespan": 121}, {"lifespan": True},
+                        {"sleep_minutes": -1}, {"eating_minutes": 1.5}, {"hygiene_minutes": "10"},
+                        {"sleep_minutes": 480, "eating_minutes": 900, "hygiene_minutes": 61}):
+            with self.subTest(invalid=invalid):
+                body = dict(title="Life", life={**life, **invalid})
+                self.assertEqual(self.post("/api/timers", body).status_code, 400)
+        self.assertEqual(self.post("/api/timers", dict(title="Life", life=life, days=1)).status_code, 400)
+        life.update(sleep_minutes=480, eating_minutes=900, hygiene_minutes=60)
+        self.assertEqual(self.post("/api/timers", dict(title="Life", life=life)).status_code, 201)
+
     def test_offline_creation_requires_a_valid_id_and_utc_start(self):
         timer_id = "1df423de9a82405697097a9342cae1ba"
         start = "2024-01-31T23:59:20.123Z"
@@ -78,28 +111,29 @@ class TimerTests(unittest.TestCase):
 
     def test_fresh_database_uses_current_schema(self):
         with closing(sqlite3.connect(Path(self.storage.name) / "timers.sqlite3")) as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
             self.assertEqual(
                 [row[1] for row in connection.execute("PRAGMA table_info(timers)")],
-                ["id", "title", "created_at", "ends_at"],
+                 ["id", "title", "created_at", "ends_at", "life"],
             )
 
     def test_future_database_version_is_rejected_without_changes(self):
         timer = self.post("/api/timers", {"title": "Keep me", "minutes": 1}).json["timer"]
         path = Path(self.storage.name) / "timers.sqlite3"
         with closing(sqlite3.connect(path)) as connection, connection:
-            connection.execute("PRAGMA user_version=3")
+            connection.execute("PRAGMA user_version=4")
             schema = connection.execute("SELECT sql FROM sqlite_master WHERE name='timers'").fetchone()[0]
         with self.assertRaisesRegex(RuntimeError, "newer application version"):
             create_app(self.config)
         with closing(sqlite3.connect(path)) as connection:
             connection.row_factory = sqlite3.Row
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 4)
             self.assertEqual(
                 connection.execute("SELECT sql FROM sqlite_master WHERE name='timers'").fetchone()[0],
                 schema,
             )
-            self.assertEqual([dict(row) for row in connection.execute("SELECT * FROM timers")], [timer])
+            self.assertEqual([dict(row) for row in connection.execute("SELECT * FROM timers")],
+                             [dict(**timer, life=None)])
 
     def test_invalid_input_cannot_create_timers(self):
         cases = [[], {"title": "Empty"}, {"title": " ", "minutes": 1},
@@ -197,10 +231,10 @@ class LegacyMigrationTests(unittest.TestCase):
         client = create_app(self.config).test_client()
         self.assertCountEqual(client.get("/api/timers").json["timers"], self.expected)
         with closing(sqlite3.connect(self.path)) as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
             self.assertEqual(
                 [row[1] for row in connection.execute("PRAGMA table_info(timers)")],
-                ["id", "title", "created_at", "ends_at"],
+                 ["id", "title", "created_at", "ends_at", "life"],
             )
 
         created = client.post("/api/timers",
@@ -218,7 +252,7 @@ class LegacyMigrationTests(unittest.TestCase):
 
         class FailingConnection(sqlite3.Connection):
             def execute(self, sql, *args, **kwargs):
-                if sql == "PRAGMA user_version=2":
+                if sql == "PRAGMA user_version=3":
                     raise sqlite3.OperationalError("Injected migration failure")
                 return super().execute(sql, *args, **kwargs)
 

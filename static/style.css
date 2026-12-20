@@ -75,3 +75,81 @@ dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
   #create-dialog .shared-note{margin-top:12px;padding-top:10px}
   .dialog-actions{margin-top:16px}
 }
+
+/* Life calendar */
+#new-life{border-color:#c9d6c5}
+.timer-list{grid-auto-rows:minmax(170px,auto)}
+#add-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#add-options button{padding:12px;font-size:14px}
+.add-timer-icon svg{width:21px;fill:currentColor}
+#stage #add-options{display:none}
+#life-dialog{width:min(490px,calc(100% - 32px))}
+#life-dialog .muted{font-size:12px}
+.life-dates,.life-inputs{display:grid;gap:12px}
+.life-dates{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);margin-top:15px}
+.life-inputs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.life-inputs label{font-size:11px}
+.life-dates input,.life-inputs input{min-width:0;padding:9px}
+#life-preview{display:block;margin-top:14px;background:var(--soft);color:var(--green-dark);padding:10px 12px;border-radius:7px;font-weight:600;font-size:13px}
+#life-preview.invalid{background:#fff4ee;color:var(--red)}
+.life-card{grid-column:1/-1;--past:#335944;--present:#e07438;--free:#50b497;--reserved:#dce5df;--secondary:#64756c}
+.life-view{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(16px,3vw,48px);margin-top:12px;align-items:center}
+.life-summary{padding:clamp(16px,2vw,32px);background:#f3f7f0;border-radius:12px;color:var(--green-dark)}
+.life-summary p{margin:0}
+.life-summary .eyebrow{color:var(--secondary)}
+.life-total{font-size:clamp(15px,1.5vw,22px);line-height:1.2;font-weight:500}
+.life-weeks{display:block;font-size:clamp(48px,5vw,80px);letter-spacing:-.055em;font-weight:600;font-variant-numeric:tabular-nums}
+.life-summary .life-remainder{font-variant-numeric:tabular-nums;margin-top:7px;font-size:1.2em}
+.life-summary .life-horizon,.life-deductions{color:var(--secondary);font-size:.85em}
+.life-summary .life-horizon{margin-top:8px}
+.life-summary .life-daily{margin:1.1em 0 .25em;border-top:1px solid #829a8644;padding-top:1em;font-weight:600}
+.life-grid{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;color:var(--secondary);font-size:12px;min-width:0;height:clamp(310px,31vw,405px)}
+.life-grid figcaption,.life-legend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+.life-position{font-size:1.1em;color:var(--ink)}
+.life-grid canvas{display:block;width:100%;height:100%;min-width:0;min-height:0;color:inherit}
+.life-legend{justify-content:center;column-gap:1.5em}
+.life-legend span{display:inline-flex;align-items:center;gap:.45em}
+.life-legend span::before{content:"";width:.8em;height:.8em;border-radius:2px;background:var(--key)}
+.past-key{--key:var(--past)}.present-key{--key:var(--present)}.free-key{--key:var(--free)}.reserved-key{--key:var(--reserved)}
+@media(max-width:760px){
+  .header-right{gap:6px}
+  .header-right button{padding:9px 11px}
+  .life-view{grid-template-columns:minmax(0,1fr)}
+  .life-grid{height:clamp(385px,140vw,540px);font-size:11px}
+  .life-summary{text-align:center}
+  .life-weeks{display:inline;margin-right:4px}
+  .life-summary .life-remainder{margin-top:2px}
+  .life-summary .life-daily{margin-top:.6em;padding-top:.6em}
+  .life-legend{column-gap:1em}
+}
+@media(max-width:400px){
+  .life-inputs{gap:6px}
+  .life-inputs label{font-size:10px}
+  .life-dates{grid-template-columns:minmax(0,1fr)}
+  .life-grid figcaption{justify-content:center}
+  #add-options button{font-size:12px;padding:5px}
+}
+#stage .life-card{--past:#87968e;--free:#63d9b5;--present:#ff934f;--reserved:#343e3b;--secondary:#bac6c1;--ink:#fff;gap:3vmin;padding-bottom:3vmin}
+#stage .life-view{margin:0;flex:1;min-height:0}
+#stage .life-summary{color:#fff;background:none;padding:0;font-size:clamp(13px,2vmin,36px)}
+#stage .life-summary .eyebrow{font-size:.8em;color:var(--free)}
+#stage .life-total{font-size:1.5em}
+#stage .life-weeks{font-size:clamp(48px,11vmin,180px)}
+#stage .life-grid{height:100%;min-height:0;font-size:clamp(11px,1.9vmin,30px);gap:1.5vmin}
+@media(orientation:portrait){
+  #stage .life-view{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:2vmin}
+  #stage .life-weeks{display:inline;margin-right:5px}
+  #stage .life-summary .life-daily{margin-top:.5em;padding-top:.5em}
+  #stage .life-grid{min-height:200px}
+}
+@media(orientation:landscape){
+  #stage .life-view{grid-template-columns:minmax(0,1fr) minmax(0,2fr);grid-template-rows:minmax(0,1fr)}
+  #stage .life-weeks{display:block}
+}
+@media(orientation:landscape) and (max-height:520px){
+  #stage .life-card{gap:1vmin;padding-top:0}
+  #stage .life-summary{font-size:11px}
+  #stage .life-weeks{font-size:36px}
+  #stage .life-summary .life-daily{margin-top:.4em;padding-top:.4em}
+  #stage .life-legend{column-gap:1em}
+}

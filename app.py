@@ -2,10 +2,11 @@
 import calendar
 from collections import OrderedDict
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 import hashlib
 import hmac
+import json
 import os
 from pathlib import Path
 import secrets
@@ -31,6 +32,38 @@ def add_duration(start, values):
     return start.replace(year=year, month=month, day=day) + timedelta(
         days=values["days"], hours=values["hours"], minutes=values["minutes"]
     )
+
+
+def life_calendar(body, created_at):
+    """Keep the birthday deadline fixed; daily deductions scale only the time left."""
+    life = body["life"]
+    if not isinstance(life, dict) or any(field in body for field in DURATION_FIELDS):
+        raise ValueError("Choose either a life calendar or a countdown duration.")
+    try:
+        birth = date.fromisoformat(life["birth_date"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("Invalid birth date.") from None
+    if birth.isoformat() != life["birth_date"] or birth > created_at.date():
+        raise ValueError("Birth date must not be in the future.")
+    lifespan = life.get("lifespan")
+    if type(lifespan) is not int or not 1 <= lifespan <= 120 or birth.year + lifespan > 9999:
+        raise ValueError("Choose a lifespan between 1 and 120 years.")
+    deductions = {key: life.get(key, 0) for key in ("sleep_minutes", "eating_minutes", "hygiene_minutes")}
+    if (any(type(value) is not int or value < 0 for value in deductions.values())
+            or sum(deductions.values()) > 1440):
+        raise ValueError("Daily deductions must be whole minutes totaling at most 24 hours.")
+    year = birth.year + lifespan
+    day = min(birth.day, calendar.monthrange(year, birth.month)[1])
+    end = datetime(year, birth.month, day, tzinfo=timezone.utc)
+    return dict(birth_date=birth.isoformat(), lifespan=lifespan, **deductions), end
+
+
+def timer_record(row):
+    timer = dict(row)
+    life = timer.pop("life")
+    if life is not None:
+        timer["life"] = json.loads(life)
+    return timer
 
 
 def create_app(config=None):
@@ -72,7 +105,7 @@ def create_app(config=None):
             # Explicitly include schema changes in the transaction and serialize startups.
             initial_db.execute("BEGIN IMMEDIATE")
             version = initial_db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 2:
+            if version > 3:
                 raise RuntimeError("The timer database was created by a newer application version.")
             # Keep only IDs, so retrying a lost creation response cannot resurrect a deleted timer.
             initial_db.execute("CREATE TABLE IF NOT EXISTS offline_receipts (id TEXT PRIMARY KEY)")
@@ -91,7 +124,9 @@ def create_app(config=None):
                         SELECT id,title,created_at,ends_at FROM timers""")
                     initial_db.execute("DROP TABLE timers")
                 initial_db.execute("ALTER TABLE timers_next RENAME TO timers")
-                initial_db.execute("PRAGMA user_version=2")
+            if version < 3:
+                initial_db.execute("ALTER TABLE timers ADD COLUMN life TEXT")
+                initial_db.execute("PRAGMA user_version=3")
     database_path.chmod(0o600)
 
     password = app.config["APP_PASSWORD"]
@@ -161,7 +196,7 @@ def create_app(config=None):
     def index():
         return render_template("index.html")
 
-    shell = ["/", "/static/app.js", "/static/style.css", "/static/manifest.webmanifest",
+    shell = ["/", "/static/app.js", "/static/life.js", "/static/style.css", "/static/manifest.webmanifest",
              "/static/icon-180.png", "/static/icon-192.png", "/static/icon-512.png"]
     # A new shell must install atomically, even when only the HTML or CSS changes.
     revision = hashlib.sha256()
@@ -223,7 +258,7 @@ def create_app(config=None):
     @require_auth
     def list_timers():
         rows = database().execute("SELECT * FROM timers ORDER BY created_at DESC, id").fetchall()
-        return jsonify(timers=[dict(row) for row in rows])
+        return jsonify(timers=[timer_record(row) for row in rows])
 
     @app.post("/api/timers")
     @require_auth
@@ -233,11 +268,6 @@ def create_app(config=None):
             title = body.get("title", "")
             if not isinstance(title, str) or not 1 <= len(title.strip()) <= 120:
                 raise ValueError("Give your timer a name between 1 and 120 characters.")
-            values = {field: body.get(field, 0) for field in DURATION_FIELDS}
-            if any(type(value) is not int or value < 0 or value > 9999 for value in values.values()):
-                raise ValueError("Duration fields must be whole numbers from 0 to 9999.")
-            if not any(values.values()):
-                raise ValueError("Choose a duration of at least one minute.")
             timer_id = body.get("id")
             if "id" in body or "created_at" in body:
                 # Offline clients replay the original start time, not the reconnect time.
@@ -254,15 +284,25 @@ def create_app(config=None):
             else:
                 timer_id = uuid.uuid4().hex
                 now = datetime.now(timezone.utc)
-            try:
-                end = add_duration(now, values)
-            except (ValueError, OverflowError):
-                raise ValueError("This duration goes beyond the supported calendar (year 9999).") from None
+            if "life" in body:
+                life, end = life_calendar(body, now)
+            else:
+                values = {field: body.get(field, 0) for field in DURATION_FIELDS}
+                if any(type(value) is not int or value < 0 or value > 9999 for value in values.values()):
+                    raise ValueError("Duration fields must be whole numbers from 0 to 9999.")
+                if not any(values.values()):
+                    raise ValueError("Choose a duration of at least one minute.")
+                try:
+                    end = add_duration(now, values)
+                except (ValueError, OverflowError):
+                    raise ValueError("This duration goes beyond the supported calendar (year 9999).") from None
         except ValueError as error:
             return jsonify(error=str(error)), 400
         timer = dict(id=timer_id, title=title.strip(),
                      created_at=now.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
                      ends_at=end.isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+        if "life" in body:
+            timer["life"] = life
         connection = database()
         with connection:
             if "id" in body:
@@ -271,12 +311,14 @@ def create_app(config=None):
                     existing = connection.execute("SELECT * FROM timers WHERE id=?", (timer_id,)).fetchone()
                     if not existing:
                         return jsonify(error="Timer already deleted."), 410
-                    if dict(existing) != timer:
+                    if timer_record(existing) != timer:
                         return jsonify(error="This timer ID is already in use."), 409
                     return jsonify(timer=timer)
             inserted = connection.execute(
-                "INSERT INTO timers (id,title,created_at,ends_at) VALUES (:id,:title,:created_at,:ends_at) "
-                "ON CONFLICT(id) DO NOTHING", timer
+                "INSERT INTO timers (id,title,created_at,ends_at,life) VALUES (?,?,?,?,?) "
+                "ON CONFLICT(id) DO NOTHING",
+                (timer_id, timer["title"], timer["created_at"], timer["ends_at"],
+                 json.dumps(timer["life"]) if "life" in timer else None)
             )
             if not inserted.rowcount:
                 return jsonify(error="This timer ID is already in use."), 409

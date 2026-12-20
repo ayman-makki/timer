@@ -1,4 +1,4 @@
-"use strict";
+import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -100,12 +100,16 @@
     authenticated = false;
     sessionEpoch += 1;
     timers = [];
+    for (const card of cards.values()) card.life?.disconnect();
     cards.clear();
-    $("timers").replaceChildren($("add-timer"));
+    $("timers").replaceChildren($("add-options"));
     $("workspace").hidden = true;
     $("boot").hidden = true;
     $("logout").hidden = true;
     $("new-timer").hidden = true;
+    $("new-life").hidden = true;
+    $("life-dialog").close();
+    $("life-form").reset();
     $("login-panel").hidden = false;
     if ($("delete-dialog").open) $("delete-dialog").close();
     if ($("create-dialog").open) $("create-dialog").close();
@@ -219,10 +223,30 @@
     if (card.readable.textContent !== description) card.readable.textContent = description;
   }
 
+  function createClock() {
+    const element = node("div", "countdown-row");
+    const readable = node("span", "sr-only");
+    const face = node("div", "clock-face");
+    face.setAttribute("aria-hidden", "true");
+    const parts = units.map((unit) => createClockPart(unit.label));
+    const time = createClockPart();
+    time.element.classList.add("clock-time");
+    face.append(...parts.map((part) => part.element), time.element);
+    const complete = node("div", "clock-complete");
+    complete.hidden = true;
+    complete.append(node("strong", "", "Le moment est là !"), node("span", "", "L’attente est terminée. Profitez de l’instant."));
+    element.append(readable, face, complete);
+    return { element, face, readable, complete, parts, time, finished: null };
+  }
+
   function renderCards() {
     const activeIds = new Set(timers.map((timer) => timer.id));
     for (const [id, card] of cards) {
-      if (!activeIds.has(id)) { card.element.remove(); cards.delete(id); }
+      if (!activeIds.has(id)) {
+        card.life?.disconnect();
+        card.element.remove();
+        cards.delete(id);
+      }
     }
     let previous = null;
     for (const timer of timers) {
@@ -245,22 +269,19 @@
         remove.type = "button";
         remove.addEventListener("click", () => openDelete(timer.id));
         top.append(heading, remove);
-        const main = node("div", "card-main");
-        const count = node("div", "countdown-row");
-        const readable = node("span", "sr-only");
-        const face = node("div", "clock-face");
-        face.setAttribute("aria-hidden", "true");
-        const parts = units.map((unit) => createClockPart(unit.label));
-        const time = createClockPart();
-        time.element.classList.add("clock-time");
-        face.append(...parts.map((part) => part.element), time.element);
-        const complete = node("div", "clock-complete");
-        complete.hidden = true;
-        complete.append(node("strong", "", "Le moment est là !"), node("span", "", "L’attente est terminée. Profitez de l’instant."));
-        count.append(readable, face, complete);
-        main.append(count);
-        element.append(top, main);
-        card = { element, title, target, remove, face, readable, complete, parts, time, finished: null };
+        card = { element, title, target, remove };
+        element.append(top);
+        if (timer.life) {
+          element.classList.add("life-card");
+          target.remove();
+          card.life = createLifeView(timer);
+          element.append(card.life.element);
+        } else {
+          const main = node("div", "card-main");
+          card.clock = createClock();
+          main.append(card.clock.element);
+          element.append(main);
+        }
         cards.set(timer.id, card);
       }
       if (!card.element.isConnected || card.element.previousElementSibling !== previous) {
@@ -268,7 +289,7 @@
       }
       previous = card.element;
       card.title.textContent = timer.title;
-      card.target.textContent = `Le ${dateFormat.format(new Date(timer.ends_at))} · heure locale`;
+      if (card.clock) card.target.textContent = `Le ${dateFormat.format(new Date(timer.ends_at))} · heure locale`;
       card.remove.setAttribute("aria-label", `Supprimer ${timer.title}`);
     }
     $("timer-count").textContent = formatWhole(timers.length);
@@ -348,16 +369,21 @@
     for (const timer of timers) {
       const card = cards.get(timer.id);
       if (!card) continue;
+      if (card.life) {
+        card.life.update(now);
+        continue;
+      }
+      const clock = card.clock;
       const seconds = Math.max(0, (Date.parse(timer.ends_at) - now) / 1000);
       const finished = seconds === 0;
-      if (!finished) updateClock(card, seconds);
-      if (card.finished !== finished) {
-        card.face.hidden = finished;
-        card.readable.hidden = finished;
-        card.complete.hidden = !finished;
+      if (!finished) updateClock(clock, seconds);
+      if (clock.finished !== finished) {
+        clock.face.hidden = finished;
+        clock.readable.hidden = finished;
+        clock.complete.hidden = !finished;
         card.element.classList.toggle("finished", finished);
-        if (card.finished === false && finished) announce(`${timer.title} : le moment est arrivé !`);
-        card.finished = finished;
+        if (clock.finished === false && finished) announce(`${timer.title} : le moment est arrivé !`);
+        clock.finished = finished;
       }
     }
   }
@@ -482,6 +508,7 @@
     $("workspace").hidden = false;
     $("logout").hidden = !protectedSpace;
     $("new-timer").hidden = false;
+    $("new-life").hidden = false;
     const saved = snapshot();
     if (saved) {
       if (saved.locked) {
@@ -527,6 +554,10 @@
 
   function localTimer(data, id) {
     const now = new Date();
+    if (data.life) {
+      const end = birthday(data.life.birth_date, data.life.lifespan);
+      return { id, ...data, created_at: now.toISOString(), ends_at: end.toISOString() };
+    }
     const end = new Date(now);
     // Match add_duration: clamp to the target UTC month before adding days.
     end.setUTCMonth(now.getUTCMonth() + data.years * 12 + data.months + 1, 0);
@@ -573,37 +604,77 @@
 
   $("new-timer").addEventListener("click", openCreate);
   $("add-timer").addEventListener("click", openCreate);
-  $("create-close").addEventListener("click", () => {
-    if (!$("create-form").querySelector("button[type=submit]").disabled) $("create-dialog").close();
-  });
-  $("create-dialog").addEventListener("cancel", (event) => {
-    if ($("create-form").querySelector("button[type=submit]").disabled) event.preventDefault();
-  });
+  function lifeInputs() {
+    return {
+      birth_date: $("birth-date").value,
+      lifespan: Number($("lifespan").value),
+      sleep_minutes: Math.round(Number($("sleep-hours").value) * 60),
+      eating_minutes: Number($("eating-minutes").value),
+      hygiene_minutes: Number($("hygiene-minutes").value),
+    };
+  }
 
-  $("create-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const button = form.querySelector("button[type=submit]");
-    if (button.disabled) return;
-    setError("create-error");
-    const data = Object.fromEntries(new FormData(form));
-    data.title = data.title.trim();
-    let total = 0;
-    for (const key of ["years", "months", "days", "hours", "minutes"]) { data[key] = Number(data[key]); total += data[key]; }
-    if (!data.title) { setError("create-error", "Donnez un nom à ce moment."); $("title").focus(); return; }
-    if (!total) { setError("create-error", "Choisissez une durée supérieure à zéro."); $("minutes").focus(); return; }
-    button.disabled = true;
-    $("create-close").disabled = true;
-    const epoch = sessionEpoch;
-    try {
-      await changeTimer(null, data);
-      if (!authenticated || epoch !== sessionEpoch) return;
-      form.reset();
-      $("create-dialog").close();
-      announce(`${data.title} a été créé.`);
-    } catch (error) { setError("create-error", error.message); }
-    finally { button.disabled = false; $("create-close").disabled = false; }
-  });
+  function previewLife() {
+    const minutes = dailyMinutes(lifeInputs());
+    const message = minutes < 0 ? "Les durées cumulées dépassent 24 h par jour." : "";
+    $("hygiene-minutes").setCustomValidity(message);
+    $("life-preview").textContent = message || `${formatMinutes(minutes)} disponibles par jour`;
+    $("life-preview").classList.toggle("invalid", Boolean(message));
+  }
+
+  function openLife() {
+    if (!authenticated) return;
+    $("birth-date").max = new Date().toISOString().slice(0, 10);
+    previewLife();
+    $("life-dialog").showModal();
+    $("birth-date").focus();
+  }
+
+  $("new-life").addEventListener("click", openLife);
+  $("add-life").addEventListener("click", openLife);
+  $("life-form").addEventListener("input", previewLife);
+
+  for (const name of ["create", "life"]) {
+    const dialog = $(`${name}-dialog`);
+    const close = $(`${name}-close`);
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("cancel", (event) => { if (close.disabled) event.preventDefault(); });
+    $(`${name}-form`).addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector("button[type=submit]");
+      if (button.disabled) return;
+      const errorId = `${name}-error`;
+      setError(errorId);
+      const title = form.elements.namedItem("title").value.trim();
+      if (!title) {
+        setError(errorId, "Donnez un nom à ce moment.");
+        form.elements.namedItem("title").focus();
+        return;
+      }
+      const data = { title };
+      if (name === "life") {
+        data.life = lifeInputs();
+      } else {
+        let total = 0;
+        for (const key of ["years", "months", "days", "hours", "minutes"]) {
+          data[key] = Number($(key).value);
+          total += data[key];
+        }
+        if (!total) { setError(errorId, "Choisissez une durée supérieure à zéro."); $("minutes").focus(); return; }
+      }
+      button.disabled = close.disabled = true;
+      const epoch = sessionEpoch;
+      try {
+        await changeTimer(null, data);
+        if (!authenticated || epoch !== sessionEpoch) return;
+        form.reset();
+        dialog.close();
+        announce(`${title} a été créé.`);
+      } catch (error) { setError(errorId, error.message); }
+      finally { button.disabled = close.disabled = false; }
+    });
+  }
 
 
   function openDelete(id) {
