@@ -43,7 +43,9 @@ function yearCount(years) {
   return `${yearFormat.format(years)} ${years === 1 ? "an" : "ans"}`;
 }
 
-function drawWeeks(canvas, years, activities, current) {
+const monthsPerYear = 12;
+
+function drawMonths(canvas, years, activities, current) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (!width || !height) return;
@@ -59,27 +61,49 @@ function drawWeeks(canvas, years, activities, current) {
   let activity = 0;
   let color;
 
-  // Fit consecutive blocks of years side by side on wide cards, one on phones.
-  const blocks = Math.max(1, Math.round(Math.sqrt(width * years / (height * 58))));
-  const rows = Math.ceil(years / blocks);
-  const pitch = Math.min(width / (blocks * 58), (height - 10) / (rows + Math.floor((rows - 1) / 5) * .45));
-  const size = pitch * .78;
-  const left = (width - blocks * 58 * pitch) / 2;
-  const top = (height - (rows + Math.floor((rows - 1) / 5) * .45) * pitch) / 2;
-  ctx.font = `${Math.min(16, Math.max(9, pitch * 1.45))}px sans-serif`;
+  // Keep five-year groups intact and fit as many side by side as readability allows.
+  const groups = Math.ceil(years / 5);
+  const quarterGap = .4;
+  const groupGap = .7;
+  const blockWidth = 4 + monthsPerYear + 3 * quarterGap + 1;
+  let blocks = 1;
+  let pitch = 0;
+  let gridHeight = 0;
+  for (let count = 1; count <= groups; count++) {
+    const maxGroups = Math.ceil(groups / count);
+    const rows = Math.min(years, maxGroups * 5);
+    const units = rows + (maxGroups - 1) * groupGap;
+    const fit = Math.min(width / (count * blockWidth), (height - 6) / units);
+    if (fit > pitch) {
+      blocks = count;
+      pitch = fit;
+      gridHeight = units * pitch;
+    }
+  }
+  if (!pitch) return;
+  const size = pitch * .72;
+  const left = (width - blocks * blockWidth * pitch) / 2;
+  const top = (height - gridHeight) / 2;
+  ctx.font = `${Math.min(18, Math.max(10, pitch))}px system-ui`;
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
+  let column = 0;
+  let start = 0;
   for (let age = 0; age < years; age++) {
-    const row = age % rows;
-    const x0 = left + (Math.floor(age / rows) * 58 + 4) * pitch;
-    const y = top + (row + Math.floor(row / 5) * .45) * pitch;
+    if (age === Math.floor((column + 1) * groups / blocks) * 5) {
+      column++;
+      start = age;
+    }
+    const row = age - start;
+    const x0 = left + (column * blockWidth + 4) * pitch;
+    const y = top + (row + Math.floor(row / 5) * groupGap) * pitch;
     if (row % 5 === 0) {
       ctx.fillStyle = style.color;
       ctx.fillText(age, x0 - pitch * .8, y + size / 2, 3 * pitch);
     }
-    for (let column = 0; column < 52; column++) {
-      const cell = age * 52 + column;
-      const x = x0 + (column + Math.floor(column / 13) * .45) * pitch;
+    for (let month = 0; month < monthsPerYear; month++) {
+      const cell = age * monthsPerYear + month;
+      const x = x0 + (month + Math.floor(month / 3) * quarterGap) * pitch;
       if (activity < activities.length) {
         const block = activities[activity];
         if (cell === block.start) color = style.getPropertyValue(block.color);
@@ -88,7 +112,9 @@ function drawWeeks(canvas, years, activities, current) {
       } else {
         ctx.fillStyle = cell === current ? present : cell < current ? past : free;
       }
-      ctx.fillRect(x, y, size, size);
+      ctx.beginPath();
+      ctx.roundRect(x, y, size, size, size * .2);
+      ctx.fill();
     }
   }
 }
@@ -110,7 +136,7 @@ export function createLifeView(life, clock) {
     { label: "Hygiène", minutes: life.hygiene_minutes, color: "--hygiene" },
     { label: "Écrans", minutes: life.screen_minutes, color: "--screen" },
   ].filter((block) => block.minutes);
-  const cells = life.lifespan * 52;
+  const cells = life.lifespan * monthsPerYear;
   let minutes = 0;
   let offset = 0;
   for (const [index, block] of activities.entries()) {
@@ -130,7 +156,7 @@ export function createLifeView(life, clock) {
 
   let current;
   let lastDay;
-  const draw = () => drawWeeks(canvas, life.lifespan, activities, current);
+  const draw = () => drawMonths(canvas, life.lifespan, activities, current);
   const observer = new ResizeObserver(draw);
   observer.observe(canvas);
   function updateGrid(now) {
@@ -142,7 +168,7 @@ export function createLifeView(life, clock) {
     const left = (life.lifespan - age) * available / 1440;
     position.textContent = now >= end ? "Horizon atteint"
       : `Écoulé : ${yearCount(used)} · Restant : ${yearCount(left)}`;
-    const cell = now >= end || !available ? cells : Math.min(cells - 1, offset + Math.floor(used * 52));
+    const cell = now >= end || !available ? cells : Math.min(cells - 1, offset + Math.floor(used * monthsPerYear));
     if (cell === current) return;
     current = cell;
     draw();

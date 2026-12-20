@@ -21,7 +21,7 @@
     <div class="header-right">
       <button id="new-life" class="button button-quiet" type="button" aria-haspopup="dialog" aria-controls="life-dialog" hidden>
         <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
-        Vie en semaines
+        Vie en mois
       </button>
       <button id="new-timer" class="button button-primary" type="button" aria-haspopup="dialog" aria-controls="create-dialog" hidden>
         <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
@@ -71,7 +71,7 @@
               </button>
               <button id="add-life" class="add-timer-card" type="button" aria-haspopup="dialog" aria-controls="life-dialog">
                 <svg class="line-icon" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="22" rx="3"/><path d="M4 12h24M10 3v6M22 3v6M10 17h1m4 0h2m4 0h1M10 22h1m4 0h2m4 0h1"/></svg>
-                <span>Vie en semaines<small>Visualisez le temps écoulé depuis votre naissance.</small></span>
+                <span>Vie en mois<small>Visualisez le temps écoulé depuis votre naissance.</small></span>
               </button>
             </div>
           </div></div>
@@ -95,7 +95,7 @@
         <p class="life-deductions"></p>
       </div>
       <figure class="life-grid">
-        <figcaption><strong class="life-position"></strong><span>1 ligne = 1 an · 1 case ≈ 1 semaine</span></figcaption>
+        <figcaption><strong class="life-position"></strong><span>1 ligne = 1 an · 1 case = 1 mois</span></figcaption>
         <canvas aria-hidden="true"></canvas>
         <div class="life-legend">
           <span class="past-key">Vécu</span><span class="present-key">En cours</span>
@@ -129,11 +129,11 @@
       <span class="eyebrow">Le temps qui passe</span>
       <button id="life-close" class="button button-quiet" type="button">Fermer</button>
     </div>
-    <h2 id="life-heading">Vie en semaines</h2>
+    <h2 id="life-heading">Vie en mois</h2>
     <p class="muted panel-description">L’âge choisi sert de repère pour réfléchir à l’usage de notre temps. Seul Allah sait combien de temps il nous reste.</p>
     <form id="life-form">
       <label for="life-title">Nom du calendrier</label>
-      <input id="life-title" name="title" value="Ma vie en semaines" maxlength="120" required autocomplete="off">
+      <input id="life-title" name="title" value="Ma vie en mois" maxlength="120" required autocomplete="off">
       <div class="life-dates">
         <div><label for="birth-date">Date de naissance</label><input id="birth-date" name="birth_date" type="date" min="0001-01-01" required></div>
         <div><label for="lifespan">Âge repère (ans)</label><input id="lifespan" name="lifespan" type="number" min="1" max="120" value="90" required inputmode="numeric"></div>

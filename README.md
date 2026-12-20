@@ -86,15 +86,17 @@ Each timer displays four independent totals: years, months, weeks and days. Each
 
 The red-on-black seven-segment display shows the four totals on the first line and `HH:MM:SS` on the second. The second line counts down the time left after subtracting whole days: 2 days, 3 hours and 4 minutes displays `03:04:00`. Numbers in the totals are grouped with spaces (for example, `3 000 000`). Desktop shows two timer cards per row; mobile shows one.
 
-Choose **Nouveau rappel** for a countdown or **Vie en semaines** for a life calendar. Both appear on the shared dashboard, work offline and rotate together in full screen.
+Choose **Nouveau rappel** for a countdown or **Vie en mois** for a life calendar. Both appear on the shared dashboard, work offline and rotate together in full screen.
 
-## Life in weeks
+## Life in months
 
 Enter a birth date and target age (1–120 years). Sleep, meals, hygiene and screen time reduce the available share of each day, **not the target age**. Enter sleep and combined phone, TV and computer use in hours (rounded to the nearest minute), meals and hygiene in minutes. Blank fields deduct nothing. Count overlapping activities only once; the total cannot exceed 24 hours. Birth dates and routines are shared with everyone who can access the instance.
 
 The countdown multiplies the time until the target birthday at midnight UTC by the available fraction of a day. For a birth date of 20 December 1990, a target of 72 years and 12 hours of daily sleep, the deadline is 20 December 2062. On 20 December 2026, 18 of the 36 available years have elapsed and 18 remain. The clock counts down one available second every two real seconds in this example. February 29 birthdays use February 28 in non-leap years.
 
-The grid shows the full target lifespan, with 52 cells per year. It starts with the lifetime shares of sleep (purple), meals (yellow), hygiene (blue) and screen time (pink), in that order. Each nonzero activity gets at least one cell. The remaining cells show available time: gray for elapsed, orange for the current week and green for the future. The red counters show independent totals of available weeks and days remaining, plus `HH:MM:SS` after whole days. They stop at zero.
+Each row shows one year as 12 monthly cells, grouped into quarters. Read down each column of years, then move to the next column on the right. Age labels mark five-year groups.
+
+The grid starts with the lifetime shares of sleep (purple), meals (yellow), hygiene (blue) and screen time (pink), in that order. Each nonzero activity gets at least one cell. The remaining cells show available time: gray for elapsed, orange for the current month and green for the future. The red counters show independent totals of available weeks and days remaining, plus `HH:MM:SS` after whole days. They stop at zero.
 
 ## Order
 
