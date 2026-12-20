@@ -374,14 +374,14 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
       const card = cards.get(timer.id);
       if (!card) continue;
       const clock = card.clock;
-      const end = card.life?.end ?? Date.parse(timer.ends_at);
-      const seconds = Math.max(0, (end - now) / 1000);
-      const finished = seconds === 0;
-      if (!finished || card.life) updateClock(clock, seconds);
       if (card.life) {
-        card.life.update(now);
+        updateClock(clock, card.life.remainingSeconds(now));
+        card.life.updateGrid(now);
         continue;
       }
+      const seconds = Math.max(0, (Date.parse(timer.ends_at) - now) / 1000);
+      const finished = seconds === 0;
+      if (!finished) updateClock(clock, seconds);
       if (clock.finished !== finished) {
         clock.face.hidden = finished;
         clock.readable.hidden = finished;
@@ -616,6 +616,7 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
       sleep_minutes: Math.round(Number($("sleep-hours").value) * 60),
       eating_minutes: Number($("eating-minutes").value),
       hygiene_minutes: Number($("hygiene-minutes").value),
+      screen_minutes: Math.round(Number($("screen-hours").value) * 60),
     };
   }
 
@@ -623,7 +624,7 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
     const life = lifeInputs();
     const minutes = dailyMinutes(life);
     const message = minutes < 0 ? "Les durées cumulées dépassent 24 h par jour." : "";
-    $("hygiene-minutes").setCustomValidity(message);
+    $("screen-hours").setCustomValidity(message);
     $("life-preview").textContent = message || `${availableLifetime(life)} · ${formatMinutes(minutes)} par jour`;
     $("life-preview").classList.toggle("invalid", Boolean(message));
   }

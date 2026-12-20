@@ -1,5 +1,4 @@
 const day = 86400000;
-const week = 7 * day;
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" });
 const yearFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
 
@@ -13,20 +12,11 @@ function birthday(birthDate, age) {
 }
 
 export function dailyMinutes(life) {
-  return 1440 - life.sleep_minutes - life.eating_minutes - life.hygiene_minutes;
+  return 1440 - life.sleep_minutes - life.eating_minutes - life.hygiene_minutes - (life.screen_minutes ?? 0);
 }
 
 export function lifeDeadline(life) {
-  // Use the actual interval between birthdays for any fractional year.
-  const budget = life.lifespan * dailyMinutes(life);
-  const years = Math.floor(budget / 1440);
-  const end = birthday(life.birth_date, years);
-  const fraction = budget % 1440;
-  if (fraction) {
-    const interval = birthday(life.birth_date, years + 1) - end;
-    end.setTime(end.getTime() + interval * fraction / 1440);
-  }
-  return end;
+  return birthday(life.birth_date, life.lifespan);
 }
 
 export function availableLifetime(life) {
@@ -41,12 +31,16 @@ export function formatMinutes(minutes) {
   return rest ? `${hours} h ${String(rest).padStart(2, "0")}` : `${hours} h`;
 }
 
-// A row starts on the birthday. The 52nd cell includes the extra day or two.
-function currentCell(birthDate, now) {
+// Interpolate between birthdays so the year totals are exact on anniversaries.
+function ageInYears(birthDate, now) {
   let age = new Date(now).getUTCFullYear() - new Date(birthDate).getUTCFullYear();
   if (birthday(birthDate, age) > now) age--;
-  const elapsed = now - birthday(birthDate, age);
-  return age * 52 + Math.min(51, Math.floor(elapsed / week));
+  const start = birthday(birthDate, age).getTime();
+  return age + (now - start) / (birthday(birthDate, age + 1) - start);
+}
+
+function yearCount(years) {
+  return `${yearFormat.format(years)} ${years === 1 ? "an" : "ans"}`;
 }
 
 function drawWeeks(canvas, cells, current) {
@@ -102,10 +96,13 @@ export function createLifeView(life, clock) {
   element.querySelector(".eyebrow").after(clock);
   element.querySelector(".life-horizon").textContent = `${availableLifetime(life)} · ${dateFormat.format(end)}`;
   element.querySelector(".life-daily").textContent = `${formatMinutes(available)} disponibles par jour`;
-  const deductions = [["Sommeil", life.sleep_minutes], ["Repas", life.eating_minutes], ["Hygiène", life.hygiene_minutes]];
+  const deductions = [
+    ["Sommeil", life.sleep_minutes], ["Repas", life.eating_minutes],
+    ["Hygiène", life.hygiene_minutes], ["Écrans", life.screen_minutes],
+  ];
   element.querySelector(".life-deductions").textContent = deductions.filter(([, value]) => value)
     .map(([label, value]) => `${label} ${formatMinutes(value)}`).join(" · ");
-  const cells = available ? currentCell(life.birth_date, end - 1) + 1 : 0;
+  const cells = Math.ceil(life.lifespan * available * 52 / 1440);
   const grid = element.querySelector(".life-grid");
   grid.hidden = !cells;
   grid.style.setProperty("--life-rows", Math.ceil(cells / 52));
@@ -115,16 +112,24 @@ export function createLifeView(life, clock) {
   const draw = () => drawWeeks(canvas, cells, current);
   const observer = new ResizeObserver(draw);
   if (cells) observer.observe(canvas);
-  function update(now) {
-    const finished = now >= end;
-    const today = finished ? Infinity : Math.floor(now / day);
+  function updateGrid(now) {
+    const today = Math.floor(now / day);
     if (!cells || lastDay === today) return;
     lastDay = today;
-    const cell = finished ? cells : currentCell(life.birth_date, now);
+    const age = now >= end ? life.lifespan : ageInYears(life.birth_date, today * day);
+    const used = age * available / 1440;
+    const left = (life.lifespan - age) * available / 1440;
+    position.textContent = now >= end ? "Horizon atteint"
+      : `Écoulé : ${yearCount(used)} · Restant : ${yearCount(left)}`;
+    const cell = now >= end ? cells : Math.floor(used * 52);
     if (cell === current) return;
     current = cell;
-    position.textContent = finished ? "Horizon atteint" : `${Math.floor(cell / 52)} ans · Semaine ${cell % 52 + 1}`;
     draw();
   }
-  return { element, end, update, disconnect: () => observer.disconnect() };
+
+  function remainingSeconds(now) {
+    return Math.max(0, end - now) * available / 1440 / 1000;
+  }
+
+  return { element, remainingSeconds, updateGrid, disconnect: () => observer.disconnect() };
 }

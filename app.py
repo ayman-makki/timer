@@ -35,20 +35,11 @@ def add_duration(start, values):
 
 
 def life_deadline(life):
-    """Apply the available share to the whole lifespan before subtracting elapsed time."""
+    """Daily routines affect available time, not the target birthday."""
     birth = date.fromisoformat(life["birth_date"])
-    minutes = 1440 - life["sleep_minutes"] - life["eating_minutes"] - life["hygiene_minutes"]
-    years, fraction = divmod(life["lifespan"] * minutes, 1440)
-
-    def birthday(age):
-        year = birth.year + age
-        day = min(birth.day, calendar.monthrange(year, birth.month)[1])
-        return datetime(year, birth.month, day, tzinfo=timezone.utc)
-
-    end = birthday(years)
-    if fraction:
-        end += (birthday(years + 1) - end) * fraction / 1440
-    return end
+    year = birth.year + life["lifespan"]
+    day = min(birth.day, calendar.monthrange(year, birth.month)[1])
+    return datetime(year, birth.month, day, tzinfo=timezone.utc)
 
 
 def life_calendar(body, created_at):
@@ -64,7 +55,8 @@ def life_calendar(body, created_at):
     lifespan = life.get("lifespan")
     if type(lifespan) is not int or not 1 <= lifespan <= 120 or birth.year + lifespan > 9999:
         raise ValueError("Choose a lifespan between 1 and 120 years.")
-    deductions = {key: life.get(key, 0) for key in ("sleep_minutes", "eating_minutes", "hygiene_minutes")}
+    fields = ("sleep_minutes", "eating_minutes", "hygiene_minutes", "screen_minutes")
+    deductions = {key: life.get(key, 0) for key in fields}
     if (any(type(value) is not int or value < 0 for value in deductions.values())
             or sum(deductions.values()) > 1440):
         raise ValueError("Daily deductions must be whole minutes totaling at most 24 hours.")
@@ -76,6 +68,7 @@ def timer_record(row):
     life = timer.pop("life")
     if life is not None:
         timer["life"] = json.loads(life)
+        timer["life"].setdefault("screen_minutes", 0)
     return timer
 
 
@@ -118,7 +111,7 @@ def create_app(config=None):
             # Explicitly include schema changes in the transaction and serialize startups.
             initial_db.execute("BEGIN IMMEDIATE")
             version = initial_db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 4:
+            if version > 5:
                 raise RuntimeError("The timer database was created by a newer application version.")
             # Keep only IDs, so retrying a lost creation response cannot resurrect a deleted timer.
             initial_db.execute("CREATE TABLE IF NOT EXISTS offline_receipts (id TEXT PRIMARY KEY)")
@@ -139,14 +132,15 @@ def create_app(config=None):
                 initial_db.execute("ALTER TABLE timers_next RENAME TO timers")
             if version < 3:
                 initial_db.execute("ALTER TABLE timers ADD COLUMN life TEXT")
-            if version == 3:
+            # Version 4 shortened the deadline instead of scaling available time.
+            if version == 4:
                 rows = initial_db.execute("SELECT id, life FROM timers WHERE life IS NOT NULL").fetchall()
                 for timer_id, life in rows:
                     end = life_deadline(json.loads(life))
                     initial_db.execute("UPDATE timers SET ends_at=? WHERE id=?",
                                        (end.isoformat(timespec="milliseconds").replace("+00:00", "Z"), timer_id))
-            if version < 4:
-                initial_db.execute("PRAGMA user_version=4")
+            if version < 5:
+                initial_db.execute("PRAGMA user_version=5")
     database_path.chmod(0o600)
 
     password = app.config["APP_PASSWORD"]

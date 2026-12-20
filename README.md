@@ -90,9 +90,11 @@ Choose **Nouveau rappel** for a countdown or **Vie en semaines** for a life cale
 
 ## Life in weeks
 
-Enter a birth date and target age (1–120 years). Sleep (hours, rounded to the nearest minute), meals (minutes) and hygiene (minutes) reduce the **whole lifespan** before elapsed time is subtracted. Blank fields deduct nothing. For example, 60 years with 8 hours of sleep per day gives **40 available years** (60 × 16/24). For someone born in 1990 the calendar ends on their birthday in 2030. Birth dates and routines are shared with everyone who can access the instance.
+Enter a birth date and target age (1–120 years). Sleep, meals, hygiene and screen time reduce the available share of each day, **not the target age**. Enter sleep and combined phone, TV and computer use in hours (rounded to the nearest minute), meals and hygiene in minutes. Blank fields deduct nothing. Count overlapping activities only once; the total cannot exceed 24 hours. Birth dates and routines are shared with everyone who can access the instance.
 
-The grid stops at the adjusted age. Each full row starts on a birthday and contains 52 cells, with the last week including the extra day or two. Orange marks the current week. Fractional years use the actual time between birthdays at midnight UTC; February 29 becomes February 28 in non-leap years. The red counters show independent totals of remaining weeks and days, plus `HH:MM:SS` after whole days. They run at normal speed and stop at zero.
+The countdown multiplies the time until the target birthday at midnight UTC by the available fraction of a day. For a birth date of 20 December 1990, a target of 72 years and 12 hours of daily sleep, the deadline is 20 December 2062. On 20 December 2026, 18 of the 36 available years have elapsed and 18 remain. The clock counts down one available second every two real seconds in this example. February 29 birthdays use February 28 in non-leap years.
+
+Each full grid row represents one available year divided into 52 cells. Orange marks the current cell. The red counters show independent totals of available weeks and days remaining, plus `HH:MM:SS` after whole days. They stop at zero.
 
 ## Full screen
 

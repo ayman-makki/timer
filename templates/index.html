@@ -95,7 +95,7 @@
         <p class="life-deductions"></p>
       </div>
       <figure class="life-grid">
-        <figcaption><strong class="life-position"></strong><span>1 ligne = 1 an · 1 case ≈ 1 semaine</span></figcaption>
+        <figcaption><strong class="life-position"></strong><span>1 ligne = 1 an disponible · 1 case ≈ 1 semaine</span></figcaption>
         <canvas aria-hidden="true"></canvas>
         <div class="life-legend">
           <span class="past-key">Vécu</span><span class="present-key">En cours</span>
@@ -144,8 +144,10 @@
           <div><label for="sleep-hours">Sommeil (h)</label><input id="sleep-hours" name="sleep_hours" type="number" min="0" max="24" step="0.01" inputmode="decimal" placeholder="0"></div>
           <div><label for="eating-minutes">Repas (min)</label><input id="eating-minutes" name="eating_minutes" type="number" min="0" max="1440" inputmode="numeric" placeholder="0"></div>
           <div><label for="hygiene-minutes">Hygiène (min)</label><input id="hygiene-minutes" name="hygiene_minutes" type="number" min="0" max="1440" inputmode="numeric" placeholder="0"></div>
+          <div><label for="screen-hours">Écrans (h)</label><input id="screen-hours" name="screen_hours" type="number" min="0" max="24" step="0.01" inputmode="decimal" placeholder="0" aria-describedby="screen-tip"></div>
         </div>
-        <output id="life-preview" for="lifespan sleep-hours eating-minutes hygiene-minutes"></output>
+        <p class="muted" id="screen-tip">Écrans : téléphone, télévision et ordinateur. Ne comptez pas deux fois les activités simultanées.</p>
+        <output id="life-preview" for="lifespan sleep-hours eating-minutes hygiene-minutes screen-hours"></output>
       </fieldset>
       <p class="muted">La date de naissance et les durées seront partagées avec les personnes ayant accès à cet espace.</p>
       <p id="life-error" class="form-error" role="alert"></p>
