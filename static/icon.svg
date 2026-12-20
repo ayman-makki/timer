@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" fill="#254b39"/>
-  <path d="M256 90a166 166 0 1 0 166 166" fill="none" stroke="#f6f7f3" stroke-width="32" stroke-linecap="round"/>
-  <path d="M256 256V88a168 168 0 0 1 168 168Z" fill="#b8d694"/>
-  <path d="M256 164v92l-72 72" fill="none" stroke="#f6f7f3" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="256" cy="256" r="25" fill="#f6f7f3"/>
+  <rect width="512" height="512" fill="#071c20"/>
+  <path d="M112 388V235C112 146 214 126 256 65C298 126 400 146 400 235V388" fill="none" stroke="#e6bd74" stroke-width="19" stroke-linecap="round"/>
+  <path fill="#ffe2a3" d="M256 110L266 135L289 144L266 153L256 178L246 153L223 144L246 135Z"/>
+  <path d="M166 202H346M166 390H346" stroke="#f3d08d" stroke-width="22" stroke-linecap="round"/>
+  <path d="M186 208C186 275 237 267 246 296C237 325 186 317 186 384M326 208C326 275 275 267 266 296C275 325 326 317 326 384" stroke="#f3d08d" stroke-width="16" fill="none"/>
+  <path d="M213 235H299Q293 249 256 272Q219 249 213 235M207 375Q223 351 256 338Q289 351 305 375Z" fill="#e6ad58"/>
+  <circle cx="256" cy="319" r="7" fill="#ffdda0"/>
 </svg>

@@ -197,7 +197,8 @@ def create_app(config=None):
         return render_template("index.html")
 
     shell = ["/", "/static/app.js", "/static/life.js", "/static/style.css", "/static/manifest.webmanifest",
-             "/static/icon-180.png", "/static/icon-192.png", "/static/icon-512.png"]
+             "/static/icon-180.png", "/static/icon-192.png", "/static/icon-512.png",
+             "/static/crepuscule.webp", "/static/fonts/lora.woff2", "/static/fonts/amiri.woff2"]
     # A new shell must install atomically, even when only the HTML or CSS changes.
     revision = hashlib.sha256()
     for path in ["templates/index.html", "templates/sw.js", *shell[1:]]:

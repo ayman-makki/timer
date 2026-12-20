@@ -1,10 +1,10 @@
-# Minuteur
+# La mort se rapproche
 
-A responsive countdown app with a Flask backend and persistent SQLite storage. Timers are shared by everyone using the same instance; there are no separate user accounts or private timer lists.
+A shared space for reflecting on Qur’an 3:185 and setting reminders to do good today. Timers and life calendars are shared by everyone using the same Flask and SQLite instance. A calendar’s chosen age is a reference point, not a prediction.
 
 ## Install and use offline
 
-Serve Minuteur over **HTTPS** (or `localhost` for development). Select **Installer Minuteur** in the footer, or use the browser menu:
+Serve the app over **HTTPS** (or `localhost` for development). Select **Installer l’application** in the footer, or use the browser menu:
 
 - **iPhone:** Safari → Share → Add to Home Screen → Add. Leave **Open as Web App** enabled if offered.
 - **Android:** Chrome → ⋮ → Add to Home screen → Install.
@@ -84,9 +84,9 @@ Year and month inputs are added as UTC calendar offsets, clamping the day to the
 
 Each timer displays four independent totals: years, months, weeks and days. Each is rounded down from the entire remaining duration. A year is **365.2425 days**, a month is **365.2425 / 12 days**, a week is **7 days**, and a day is **24 hours**. Year/month totals are approximate fixed equivalents, not a fresh calendar calculation. Under one day, all four totals are zero.
 
-The red seven-segment display shows the four totals on the first line and `HH:MM:SS` on the second. The second line counts down the time left after subtracting whole days: 2 days, 3 hours and 4 minutes displays `03:04:00`. Numbers in the totals are grouped with spaces (for example, `3 000 000`). Desktop shows two timer cards per row; mobile shows one.
+The seven-segment display shows the four totals on the first line and `HH:MM:SS` on the second. The second line counts down the time left after subtracting whole days: 2 days, 3 hours and 4 minutes displays `03:04:00`. Numbers in the totals are grouped with spaces (for example, `3 000 000`). Desktop shows two timer cards per row; mobile shows one.
 
-Choose **Nouveau minuteur** for a countdown or **Vie en semaines** for a life calendar. Both appear on the shared dashboard, work offline and rotate together in full screen.
+Choose **Nouveau rappel** for a countdown or **Vie en semaines** for a life calendar. Both appear on the shared dashboard, work offline and rotate together in full screen.
 
 ## Life in weeks
 

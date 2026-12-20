@@ -3,37 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f7f3">
+  <meta name="theme-color" content="#071c20">
+  <meta name="description" content="Un rappel du Coran pour méditer sur le temps qui passe et faire le bien dès aujourd’hui.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Minuteur">
+  <meta name="apple-mobile-web-app-title" content="La mort se rapproche">
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/icon-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
-  <title>Minuteur — Le temps devant vous</title>
+  <title>La mort se rapproche</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="/" aria-label="Minuteur, accueil"><span class="brand-icon" aria-hidden="true">◷</span> Minuteur<span class="brand-dot">.</span></a>
+    <a class="brand" href="/"><img src="/static/icon-192.png" width="54" height="54" alt="">La mort se rapproche</a>
     <div class="header-right">
-      <button id="new-life" class="button button-quiet" type="button" aria-haspopup="dialog" aria-controls="life-dialog" hidden>Vie en semaines</button>
-      <button id="new-timer" class="button button-primary" type="button" aria-haspopup="dialog" aria-controls="create-dialog" hidden>Nouveau minuteur</button>
-      <button id="logout" class="button button-quiet" hidden>Se déconnecter</button>
+      <button id="new-life" class="button button-quiet" type="button" aria-haspopup="dialog" aria-controls="life-dialog" hidden>
+        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+        Vie en semaines
+      </button>
+      <button id="new-timer" class="button button-primary" type="button" aria-haspopup="dialog" aria-controls="create-dialog" hidden>
+        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+        Nouveau rappel
+      </button>
+      <button id="logout" class="button button-quiet" aria-label="Se déconnecter" title="Se déconnecter" hidden>
+        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>
+      </button>
     </div>
   </header>
   <main>
-    <section id="boot" class="state-panel" role="status"><span class="spinner" aria-hidden="true"></span><p>On prend le temps de tout préparer…</p><button id="retry" class="button button-primary" hidden>Réessayer</button></section>
-    <section id="login-panel" class="login-panel" hidden aria-labelledby="login-title"><span class="eyebrow">VOTRE ESPACE PARTAGÉ</span><h1 id="login-title">Les beaux moments<br>se gardent au chaud.</h1><p class="muted">Entrez le mot de passe pour retrouver vos comptes à rebours.</p><form id="login-form"><label for="password">Mot de passe</label><input id="password" name="password" type="password" autocomplete="current-password" required><p id="login-error" class="form-error" role="alert"></p><button class="button button-primary" type="submit">Entrer dans l’espace <span aria-hidden="true">→</span></button></form>
-      <p class="muted">Vos minuteurs resteront accessibles hors connexion sur cet appareil. Déconnectez-vous pour effacer la copie locale.</p>
+    <section class="remembrance" aria-labelledby="verse">
+      <div class="verse-content">
+        <p class="arabic" lang="ar" dir="rtl">كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ</p>
+        <h1 id="verse">Toute âme goûtera la mort.</h1>
+        <p class="reference">Coran <span>·</span> Âl ‘Imrân <span>·</span> 3:185</p>
+        <p class="reflection">Seul Allah connaît notre terme. N’attendons pas demain pour demander pardon, donner en aumône ou renouer un lien.</p>
+      </div>
+    </section>
+    <section id="boot" class="state-panel" role="status"><span class="spinner" aria-hidden="true"></span><p>Chargement des rappels…</p><button id="retry" class="button button-primary" hidden>Réessayer</button></section>
+    <section id="login-panel" class="login-panel" hidden aria-labelledby="login-title">
+      <h2 id="login-title">Retrouver vos rappels</h2>
+      <form id="login-form"><label for="password">Mot de passe de l’espace partagé</label><input id="password" name="password" type="password" autocomplete="current-password" required><p id="login-error" class="form-error" role="alert"></p><button class="button button-primary" type="submit">Entrer dans l’espace</button></form>
+      <p class="muted">Vos rappels resteront accessibles hors connexion sur cet appareil. Déconnectez-vous pour effacer la copie locale.</p>
     </section>
     <div id="workspace" hidden>
       <p id="sync-status" class="sync-status" role="status" hidden></p>
       <div class="workspace-grid">
         <section class="timers-section" aria-labelledby="timers-title">
           <div class="section-heading">
-            <div><span class="eyebrow">L’HORIZON SE DESSINE</span><h2 id="timers-title">Vos prochains moments <span id="timer-count" class="count">0</span></h2></div>
+            <h2 id="timers-title">Vos rappels <span id="timer-count" class="count">0</span></h2>
             <div class="timer-actions">
               <span class="live-indicator"><span class="status-dot"></span> En direct</span>
               <button id="fullscreen" class="button button-quiet" type="button" aria-haspopup="dialog" aria-controls="slideshow" hidden>
@@ -43,27 +62,34 @@
             </div>
           </div>
           <div id="list-error" class="error-banner" role="alert" hidden></div>
-          <div id="list-loading" class="muted" role="status" hidden>Chargement des moments…</div>
+          <div id="list-loading" class="muted" role="status" hidden>Chargement des rappels…</div>
           <div id="timer-grid"><div id="timers" class="timer-list">
             <div id="add-options">
-              <button id="add-timer" class="add-timer-card" type="button" aria-haspopup="dialog" aria-controls="create-dialog"><span class="add-timer-icon" aria-hidden="true">＋</span><span>Nouveau minuteur</span></button>
+              <button id="add-timer" class="add-timer-card" type="button" aria-haspopup="dialog" aria-controls="create-dialog">
+                <svg class="line-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 3h16M8 29h16M10 3c0 10 6 10 6 13s-6 3-6 13M22 3c0 10-6 10-6 13s6 3 6 13M12 9h8M12 26l4-3 4 3"/></svg>
+                <span>Nouveau rappel<small>Fixez une échéance pour une bonne action.</small></span>
+              </button>
               <button id="add-life" class="add-timer-card" type="button" aria-haspopup="dialog" aria-controls="life-dialog">
-                <span class="add-timer-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3h4v4H3zm7 0h4v4h-4zm7 0h4v4h-4zM3 10h4v4H3zm7 0h4v4h-4zm7 0h4v4h-4zM3 17h4v4H3zm7 0h4v4h-4zm7 0h4v4h-4z"/></svg></span>
-                <span>Vie en semaines</span>
+                <svg class="line-icon" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="22" rx="3"/><path d="M4 12h24M10 3v6M22 3v6M10 17h1m4 0h2m4 0h1M10 22h1m4 0h2m4 0h1"/></svg>
+                <span>Vie en semaines<small>Visualisez le temps écoulé depuis votre naissance.</small></span>
               </button>
             </div>
           </div></div>
-          <div hidden><div id="empty" hidden><button id="start-first" type="button">Nouveau minuteur</button></div></div>
-          <p class="section-footnote">Le temps passe. L’essentiel reste à venir.</p>
         </section>
       </div>
     </div>
   </main>
-  <footer><span class="footer-brand">Minuteur.</span><button type="button" id="install" class="button button-quiet" aria-haspopup="dialog" aria-controls="install-dialog">Installer Minuteur</button><span>Prenez le temps.</span></footer>
+  <footer>
+    <span>La mort se rapproche</span>
+    <button type="button" id="install" class="button button-quiet" aria-haspopup="dialog" aria-controls="install-dialog">
+      <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+      Installer l’application
+    </button>
+  </footer>
   <template id="life-view">
     <div class="life-view">
       <div class="life-summary">
-        <p class="eyebrow">TEMPS DISPONIBLE</p>
+        <p class="eyebrow">Temps disponible estimé</p>
         <div class="life-total"><strong class="life-weeks"></strong> semaines</div>
         <p class="life-remainder"></p>
         <p class="life-horizon"></p>
@@ -80,7 +106,7 @@
       </figure>
     </div>
   </template>
-  <dialog id="slideshow" aria-label="Minuteurs et calendriers en plein écran">
+  <dialog id="slideshow" aria-label="Rappels et calendriers en plein écran">
     <div id="stage">
       <div class="slide-controls">
         <span id="slide-position"></span>
@@ -91,28 +117,28 @@
   </dialog>
   <dialog id="install-dialog" aria-labelledby="install-title">
     <form method="dialog">
-      <h2 id="install-title">Installer Minuteur</h2>
+      <h2 id="install-title">Installer « La mort se rapproche »</h2>
       <p><strong>iPhone</strong> · Dans Safari, touchez Partager, puis « Sur l’écran d’accueil ».</p>
       <p><strong>Android</strong> · Dans le menu de Chrome, choisissez « Ajouter à l’écran d’accueil », puis « Installer ».</p>
       <p><strong>Mac</strong> · Dans Safari, choisissez Fichier → Ajouter au Dock. Dans Chrome, utilisez l’icône d’installation de la barre d’adresse.</p>
-      <p class="muted">Ouvrez l’application installée une première fois en ligne. Les minuteurs sont enregistrés sur cet appareil pour rester accessibles hors connexion. Déconnectez-vous pour effacer la copie locale.</p>
+      <p class="muted">Ouvrez l’application installée une première fois en ligne. Vos rappels sont enregistrés sur cet appareil pour rester accessibles hors connexion. Déconnectez-vous pour effacer la copie locale.</p>
       <div class="dialog-actions"><button class="button button-primary">Fermer</button></div>
     </form>
   </dialog>
   <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
   <dialog id="life-dialog" class="create-panel" aria-labelledby="life-heading">
     <div class="create-dialog-heading">
-      <span class="eyebrow">MEMENTO MORI</span>
+      <span class="eyebrow">Le temps qui passe</span>
       <button id="life-close" class="button button-quiet" type="button">Fermer</button>
     </div>
     <h2 id="life-heading">Vie en semaines</h2>
-    <p class="muted panel-description">Visualisez le temps dont vous disposez jusqu’à l’âge choisi.</p>
+    <p class="muted panel-description">L’âge choisi sert de repère pour réfléchir à l’usage de notre temps. Seul Allah sait combien de temps il nous reste.</p>
     <form id="life-form">
       <label for="life-title">Nom du calendrier</label>
       <input id="life-title" name="title" value="Ma vie en semaines" maxlength="120" required autocomplete="off">
       <div class="life-dates">
         <div><label for="birth-date">Date de naissance</label><input id="birth-date" name="birth_date" type="date" min="0001-01-01" required></div>
-        <div><label for="lifespan">Âge visé (ans)</label><input id="lifespan" name="lifespan" type="number" min="1" max="120" value="90" required inputmode="numeric"></div>
+        <div><label for="lifespan">Âge repère (ans)</label><input id="lifespan" name="lifespan" type="number" min="1" max="120" value="90" required inputmode="numeric"></div>
       </div>
       <fieldset>
         <legend>À déduire par jour · facultatif</legend>
@@ -128,9 +154,45 @@
       <button type="submit" class="button button-primary create-button">Créer le calendrier</button>
     </form>
   </dialog>
-  <dialog id="create-dialog" class="create-panel" aria-labelledby="create-title"><div class="create-dialog-heading"><div class="panel-heading"><span class="small-icon" aria-hidden="true">＋</span><span class="eyebrow">UN MOMENT À ATTENDRE</span></div><button id="create-close" class="button button-quiet" type="button" aria-label="Fermer la création du minuteur">Fermer</button></div><h2 id="create-title">Lancer un compte à rebours</h2><p class="muted panel-description">Donnez un nom au prochain rendez-vous.</p>
-          <form id="create-form"><label for="title">Le petit nom</label><input id="title" name="title" placeholder="Ex. Notre prochaine escapade" maxlength="120" required autocomplete="off"><fieldset><legend>Dans combien de temps ?</legend><div class="duration-grid"><div><label for="years">Années</label><input id="years" name="years" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div><div><label for="months">Mois</label><input id="months" name="months" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div><div><label for="days">Jours</label><input id="days" name="days" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div><div><label for="hours">Heures</label><input id="hours" name="hours" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div><div><label for="minutes">Minutes</label><input id="minutes" name="minutes" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div></div></fieldset><p class="field-tip">La durée saisie en années et en mois suit le calendrier UTC. Le temps restant est affiché en quatre totaux indépendants, arrondis à l’entier inférieur : années, mois, semaines et jours. Pour cet affichage, une année vaut 365,2425 jours, un mois un douzième d’année et une semaine 7 jours.</p><p id="create-error" class="form-error" role="alert"></p><button type="submit" class="button button-primary create-button"><span aria-hidden="true">＋</span> Créer ce moment</button></form><div class="shared-note"><span aria-hidden="true">↗</span> Un espace partagé, des moments en commun.</div>
+  <dialog id="create-dialog" class="create-panel" aria-labelledby="create-title">
+    <div class="create-dialog-heading">
+      <span class="eyebrow">Compte à rebours</span>
+      <button id="create-close" class="button button-quiet" type="button">Fermer</button>
+    </div>
+    <h2 id="create-title">Nouveau rappel</h2>
+    <form id="create-form">
+      <label for="title">Quelle bonne action souhaitez-vous accomplir ?</label>
+      <input id="title" name="title" placeholder="Ex. Rendre visite à un proche" maxlength="120" required autocomplete="off">
+      <fieldset>
+        <legend>Dans combien de temps ?</legend>
+        <div class="duration-grid">
+          {% for key, label in [('years', 'Années'), ('months', 'Mois'), ('days', 'Jours'), ('hours', 'Heures'), ('minutes', 'Minutes')] %}
+          <div>
+            <label for="{{ key }}">{{ label }}</label>
+            <input id="{{ key }}" name="{{ key }}" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required>
+          </div>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <details class="field-tip"><summary>Comment le temps est-il calculé ?</summary>
+        <p>Les années et les mois saisis suivent le calendrier UTC. Les quatre totaux affichés sont indépendants et arrondis à l’entier inférieur. Une année vaut 365,2425 jours, un mois un douzième d’année et une semaine 7 jours.</p>
+      </details>
+      <p class="muted">Ce rappel sera visible par toutes les personnes ayant accès à cet espace.</p>
+      <p id="create-error" class="form-error" role="alert"></p>
+      <button type="submit" class="button button-primary create-button">Créer le rappel</button>
+    </form>
   </dialog>
-  <dialog id="delete-dialog" aria-labelledby="delete-title"><form method="dialog"><span class="eyebrow">FAIRE DE LA PLACE</span><h2 id="delete-title">Supprimer ce moment ?</h2><p id="delete-description"></p><p class="muted">Cette action est définitive pour tout le monde.</p><p id="delete-error" class="form-error" role="alert"></p><div class="dialog-actions"><button id="delete-cancel" class="button button-quiet" value="cancel">Le garder</button><button id="delete-confirm" class="button button-danger" type="button">Supprimer</button></div></form></dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <form method="dialog">
+      <h2 id="delete-title">Supprimer ce rappel ?</h2>
+      <p id="delete-description"></p>
+      <p class="muted">Cette action est définitive pour tout le monde.</p>
+      <p id="delete-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="delete-cancel" class="button button-quiet" value="cancel">Le garder</button>
+        <button id="delete-confirm" class="button button-danger" type="button">Supprimer</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

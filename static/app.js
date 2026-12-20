@@ -74,7 +74,7 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
     if (!storageAvailable) message = "Stockage local indisponible. La copie hors connexion ne peut pas être mise à jour.";
     else if (offline) message = pending
       ? "Hors connexion · Modifications enregistrées sur cet appareil. Synchronisation au retour du réseau."
-      : "Hors connexion · Minuteurs enregistrés sur cet appareil.";
+      : "Hors connexion · Rappels enregistrés sur cet appareil.";
     else if (pending) message = "Modifications enregistrées sur cet appareil · Synchronisation en attente.";
     $("sync-status").textContent = message;
     $("sync-status").hidden = !message;
@@ -113,7 +113,7 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
     $("login-panel").hidden = false;
     if ($("delete-dialog").open) $("delete-dialog").close();
     if ($("create-dialog").open) $("create-dialog").close();
-    $("password").focus();
+    $("password").focus({ preventScroll: true });
   }
 
   async function api(path, options = {}) {
@@ -234,7 +234,7 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
     face.append(...parts.map((part) => part.element), time.element);
     const complete = node("div", "clock-complete");
     complete.hidden = true;
-    complete.append(node("strong", "", "Le moment est là !"), node("span", "", "L’attente est terminée. Profitez de l’instant."));
+    complete.append(node("strong", "", "L’échéance est passée."), node("span", "", "Il est encore temps de faire le bien."));
     element.append(readable, face, complete);
     return { element, face, readable, complete, parts, time, finished: null };
   }
@@ -293,7 +293,6 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
       card.remove.setAttribute("aria-label", `Supprimer ${timer.title}`);
     }
     $("timer-count").textContent = formatWhole(timers.length);
-    $("empty").hidden = timers.length !== 0;
     $("fullscreen").hidden = timers.length === 0;
     if (slideshow.open) syncSlides();
     tick();
@@ -382,7 +381,7 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
         clock.readable.hidden = finished;
         clock.complete.hidden = !finished;
         card.element.classList.toggle("finished", finished);
-        if (clock.finished === false && finished) announce(`${timer.title} : le moment est arrivé !`);
+        if (clock.finished === false && finished) announce(`${timer.title} : l’échéance est atteinte.`);
         clock.finished = finished;
       }
     }
@@ -648,7 +647,7 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
       setError(errorId);
       const title = form.elements.namedItem("title").value.trim();
       if (!title) {
-        setError(errorId, "Donnez un nom à ce moment.");
+        setError(errorId, "Donnez un nom à ce rappel.");
         form.elements.namedItem("title").focus();
         return;
       }
@@ -698,13 +697,12 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
       if (!authenticated || epoch !== sessionEpoch) return;
       $("delete-dialog").close();
       $("new-timer").focus();
-      announce("Le moment a été supprimé.");
+      announce("Le rappel a été supprimé.");
     } catch (error) { setError("delete-error", error.message); }
     finally { $("delete-confirm").disabled = false; $("delete-cancel").disabled = false; }
   });
   $("delete-dialog").addEventListener("cancel", (event) => { if ($("delete-confirm").disabled) event.preventDefault(); });
   $("retry").addEventListener("click", start);
-  $("start-first").addEventListener("click", openCreate);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); reconnect(); } });
   window.addEventListener("storage", (event) => {
     if (!authenticated || (event.key !== storageKey && event.key !== null)) return;
