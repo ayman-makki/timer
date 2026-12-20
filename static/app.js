@@ -310,14 +310,16 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
   let rotation = null;
   let paused = false;
 
-  function syncSlides(advance = false) {
+  function syncSlides(step = 0, swipeLeft = false) {
     if (!timers.length) { slideshow.close(); return; }
     let index = timers.findIndex((timer) => timer.id === slideId);
-    if (advance && index >= 0 && timers.length > 1) {
+    if (step && index >= 0 && timers.length > 1) {
+      stage.querySelector(".leaving")?.classList.remove("leaving");
+      stage.classList.toggle("swipe-left", swipeLeft);
       const previous = cards.get(slideId).element;
       previous.classList.remove("current");
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) previous.classList.add("leaving");
-      index = (index + 1) % timers.length;
+      index = (index + step + timers.length) % timers.length;
     }
     if (index < 0) index = 0;
     slideId = timers[index].id;
@@ -325,13 +327,32 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
     $("slide-position").textContent = `${index + 1} / ${timers.length}`;
     pauseSlides.hidden = timers.length === 1;
     pauseSlides.textContent = paused ? "Reprendre" : "Pause";
-    if (paused || timers.length === 1) {
-      clearInterval(rotation);
+    if (step || paused || timers.length === 1) {
+      clearTimeout(rotation);
       rotation = null;
-    } else if (rotation === null) {
-      rotation = setInterval(() => syncSlides(true), 10000);
+    }
+    if (!paused && timers.length > 1 && rotation === null) {
+      rotation = setTimeout(() => syncSlides(1), 10000);
     }
   }
+
+  let swipe = null;
+  stage.addEventListener("pointerdown", (event) => {
+    swipe = null;
+    if (!event.isPrimary || event.button !== 0 || timers.length < 2 || event.target.closest(".slide-controls")) return;
+    stage.setPointerCapture(event.pointerId);
+    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, slideId };
+  });
+  stage.addEventListener("pointercancel", () => { swipe = null; });
+  stage.addEventListener("pointerup", (event) => {
+    if (swipe?.id !== event.pointerId) return;
+    const start = swipe;
+    swipe = null;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (start.slideId !== slideId || Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+    syncSlides(dx < 0 ? 1 : -1, dx < 0);
+  });
 
   $("fullscreen").addEventListener("click", () => {
     // Move the live cards so the same clock and sync logic drive both views.
@@ -356,8 +377,9 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
     if (event.animationName === "slide-out") event.target.classList.remove("leaving");
   });
   slideshow.addEventListener("close", () => {
-    clearInterval(rotation);
+    clearTimeout(rotation);
     rotation = null;
+    swipe = null;
     paused = false;
     slideId = null;
     if (document.fullscreenElement === stage) document.exitFullscreen();

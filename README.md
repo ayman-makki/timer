@@ -94,11 +94,11 @@ Enter a birth date and target age (1–120 years). Sleep, meals, hygiene and scr
 
 The countdown multiplies the time until the target birthday at midnight UTC by the available fraction of a day. For a birth date of 20 December 1990, a target of 72 years and 12 hours of daily sleep, the deadline is 20 December 2062. On 20 December 2026, 18 of the 36 available years have elapsed and 18 remain. The clock counts down one available second every two real seconds in this example. February 29 birthdays use February 28 in non-leap years.
 
-Each full grid row represents one available year divided into 52 cells. Orange marks the current cell. The red counters show independent totals of available weeks and days remaining, plus `HH:MM:SS` after whole days. They stop at zero.
+The grid shows the full target lifespan, with 52 cells per year. It starts with the lifetime shares of sleep (purple), meals (yellow), hygiene (blue) and screen time (pink), in that order. Each nonzero activity gets at least one cell. The remaining cells show available time: gray for elapsed, orange for the current week and green for the future. The red counters show independent totals of available weeks and days remaining, plus `HH:MM:SS` after whole days. They stop at zero.
 
 ## Full screen
 
-Choose **Plein écran** to show one timer at a time in dashboard order. Every 10 seconds the next timer slides in from the left, looping back to the first. **Pause** stops the rotation without stopping the countdown; **Reprendre** restarts it. Choose **Quitter** or press Escape to return to the dashboard. Browsers without fullscreen support use the available window instead.
+Choose **Plein écran** to show one timer at a time in dashboard order. Every 10 seconds the next timer slides in from the left, looping back to the first. Swipe left for the next timer or right for the previous one. Swiping works in both directions across the ends of the list and restarts the 10-second interval unless paused. **Pause** stops automatic rotation without stopping the countdown or swiping; **Reprendre** restarts it. Choose **Quitter** or press Escape to return to the dashboard. Browsers without fullscreen support use the available window instead.
 
 ## Backups
 

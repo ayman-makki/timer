@@ -43,8 +43,7 @@ function yearCount(years) {
   return `${yearFormat.format(years)} ${years === 1 ? "an" : "ans"}`;
 }
 
-function drawWeeks(canvas, cells, current) {
-  const years = Math.ceil(cells / 52);
+function drawWeeks(canvas, years, activities, current) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (!width || !height) return;
@@ -57,6 +56,8 @@ function drawWeeks(canvas, cells, current) {
   const past = style.getPropertyValue("--past");
   const present = style.getPropertyValue("--present");
   const free = style.getPropertyValue("--free");
+  let activity = 0;
+  let color;
 
   // Fit consecutive blocks of years side by side on wide cards, one on phones.
   const blocks = Math.max(1, Math.round(Math.sqrt(width * years / (height * 58))));
@@ -79,8 +80,14 @@ function drawWeeks(canvas, cells, current) {
     for (let column = 0; column < 52; column++) {
       const cell = age * 52 + column;
       const x = x0 + (column + Math.floor(column / 13) * .45) * pitch;
-      if (cell >= cells) break;
-      ctx.fillStyle = cell === current ? present : cell < current ? past : free;
+      if (activity < activities.length) {
+        const block = activities[activity];
+        if (cell === block.start) color = style.getPropertyValue(block.color);
+        ctx.fillStyle = color;
+        if (cell + 1 === block.end) activity++;
+      } else {
+        ctx.fillStyle = cell === current ? present : cell < current ? past : free;
+      }
       ctx.fillRect(x, y, size, size);
     }
   }
@@ -96,32 +103,46 @@ export function createLifeView(life, clock) {
   element.querySelector(".eyebrow").after(clock);
   element.querySelector(".life-horizon").textContent = `${availableLifetime(life)} · ${dateFormat.format(end)}`;
   element.querySelector(".life-daily").textContent = `${formatMinutes(available)} disponibles par jour`;
-  const deductions = [
-    ["Sommeil", life.sleep_minutes], ["Repas", life.eating_minutes],
-    ["Hygiène", life.hygiene_minutes], ["Écrans", life.screen_minutes],
-  ];
-  element.querySelector(".life-deductions").textContent = deductions.filter(([, value]) => value)
-    .map(([label, value]) => `${label} ${formatMinutes(value)}`).join(" · ");
-  const cells = Math.ceil(life.lifespan * available * 52 / 1440);
-  const grid = element.querySelector(".life-grid");
-  grid.hidden = !cells;
-  grid.style.setProperty("--life-rows", Math.ceil(cells / 52));
+  const deductions = element.querySelector(".life-deductions");
+  const activities = [
+    { label: "Sommeil", minutes: life.sleep_minutes, color: "--sleep" },
+    { label: "Repas", minutes: life.eating_minutes, color: "--eating" },
+    { label: "Hygiène", minutes: life.hygiene_minutes, color: "--hygiene" },
+    { label: "Écrans", minutes: life.screen_minutes, color: "--screen" },
+  ].filter((block) => block.minutes);
+  const cells = life.lifespan * 52;
+  let minutes = 0;
+  let offset = 0;
+  for (const [index, block] of activities.entries()) {
+    const label = document.createElement("span");
+    label.style.color = `var(${block.color})`;
+    label.textContent = `${block.label} ${formatMinutes(block.minutes)}`;
+    deductions.append(label);
+
+    // Round cumulative shares, reserving a cell for each nonempty share on short calendars.
+    minutes += block.minutes;
+    const reserve = activities.length - index - 1 + (available > 0 ? 1 : 0);
+    block.start = offset;
+    block.end = Math.min(cells - reserve, Math.max(offset + 1, Math.floor(cells * minutes / 1440)));
+    offset = block.end;
+  }
+  element.querySelector(".life-grid").style.setProperty("--life-rows", life.lifespan);
 
   let current;
   let lastDay;
-  const draw = () => drawWeeks(canvas, cells, current);
+  const draw = () => drawWeeks(canvas, life.lifespan, activities, current);
   const observer = new ResizeObserver(draw);
-  if (cells) observer.observe(canvas);
+  observer.observe(canvas);
   function updateGrid(now) {
     const today = Math.floor(now / day);
-    if (!cells || lastDay === today) return;
+    if (lastDay === today) return;
     lastDay = today;
     const age = now >= end ? life.lifespan : ageInYears(life.birth_date, today * day);
     const used = age * available / 1440;
     const left = (life.lifespan - age) * available / 1440;
     position.textContent = now >= end ? "Horizon atteint"
       : `Écoulé : ${yearCount(used)} · Restant : ${yearCount(left)}`;
-    const cell = now >= end ? cells : Math.floor(used * 52);
+    const cell = now >= end || !available ? cells : Math.min(cells - 1, offset + Math.floor(used * 52));
     if (cell === current) return;
     current = cell;
     draw();
