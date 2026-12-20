@@ -159,7 +159,7 @@
     value.setAttribute("focusable", "false");
     if (label) element.append(node("span", "countdown-unit", label));
     element.append(value);
-    return { element, value, digits: [], text: "" };
+    return { element, value, digits: [], text: "", width: 0 };
   }
 
   function updateClockPart(part, amount) {
@@ -183,6 +183,7 @@
       });
       part.value.replaceChildren(...part.digits);
       const width = offset - 6;
+      part.width = width;
       part.value.setAttribute("viewBox", `0 0 ${width} 82`);
       part.value.setAttribute("width", String(width * 54 / 82));
       part.value.setAttribute("height", "54");
@@ -200,6 +201,13 @@
   function updateClock(card, seconds) {
     const amounts = units.map((unit) => Math.floor(seconds / unit.seconds));
     amounts.forEach((amount, index) => updateClockPart(card.parts[index], amount));
+    // One digit scale per clock: CSS fits the widest total into its column.
+    let clockWidth = 0;
+    for (const part of card.parts) clockWidth = Math.max(clockWidth, part.width);
+    if (card.clockWidth !== clockWidth) {
+      card.face.style.setProperty("--clock-w", String(clockWidth));
+      card.clockWidth = clockWidth;
+    }
     const whole = Math.floor(seconds);
     const hours = Math.floor(whole / 3600) % 24;
     const minutes = Math.floor(whole / 60) % 60;
