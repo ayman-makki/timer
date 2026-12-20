@@ -34,8 +34,24 @@ def add_duration(start, values):
     )
 
 
+def life_deadline(life):
+    """Apply the available share to the whole lifespan before subtracting elapsed time."""
+    birth = date.fromisoformat(life["birth_date"])
+    minutes = 1440 - life["sleep_minutes"] - life["eating_minutes"] - life["hygiene_minutes"]
+    years, fraction = divmod(life["lifespan"] * minutes, 1440)
+
+    def birthday(age):
+        year = birth.year + age
+        day = min(birth.day, calendar.monthrange(year, birth.month)[1])
+        return datetime(year, birth.month, day, tzinfo=timezone.utc)
+
+    end = birthday(years)
+    if fraction:
+        end += (birthday(years + 1) - end) * fraction / 1440
+    return end
+
+
 def life_calendar(body, created_at):
-    """Keep the birthday deadline fixed; daily deductions scale only the time left."""
     life = body["life"]
     if not isinstance(life, dict) or any(field in body for field in DURATION_FIELDS):
         raise ValueError("Choose either a life calendar or a countdown duration.")
@@ -52,10 +68,7 @@ def life_calendar(body, created_at):
     if (any(type(value) is not int or value < 0 for value in deductions.values())
             or sum(deductions.values()) > 1440):
         raise ValueError("Daily deductions must be whole minutes totaling at most 24 hours.")
-    year = birth.year + lifespan
-    day = min(birth.day, calendar.monthrange(year, birth.month)[1])
-    end = datetime(year, birth.month, day, tzinfo=timezone.utc)
-    return dict(birth_date=birth.isoformat(), lifespan=lifespan, **deductions), end
+    return dict(birth_date=birth.isoformat(), lifespan=lifespan, **deductions)
 
 
 def timer_record(row):
@@ -105,7 +118,7 @@ def create_app(config=None):
             # Explicitly include schema changes in the transaction and serialize startups.
             initial_db.execute("BEGIN IMMEDIATE")
             version = initial_db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 3:
+            if version > 4:
                 raise RuntimeError("The timer database was created by a newer application version.")
             # Keep only IDs, so retrying a lost creation response cannot resurrect a deleted timer.
             initial_db.execute("CREATE TABLE IF NOT EXISTS offline_receipts (id TEXT PRIMARY KEY)")
@@ -126,7 +139,14 @@ def create_app(config=None):
                 initial_db.execute("ALTER TABLE timers_next RENAME TO timers")
             if version < 3:
                 initial_db.execute("ALTER TABLE timers ADD COLUMN life TEXT")
-                initial_db.execute("PRAGMA user_version=3")
+            if version == 3:
+                rows = initial_db.execute("SELECT id, life FROM timers WHERE life IS NOT NULL").fetchall()
+                for timer_id, life in rows:
+                    end = life_deadline(json.loads(life))
+                    initial_db.execute("UPDATE timers SET ends_at=? WHERE id=?",
+                                       (end.isoformat(timespec="milliseconds").replace("+00:00", "Z"), timer_id))
+            if version < 4:
+                initial_db.execute("PRAGMA user_version=4")
     database_path.chmod(0o600)
 
     password = app.config["APP_PASSWORD"]
@@ -286,7 +306,8 @@ def create_app(config=None):
                 timer_id = uuid.uuid4().hex
                 now = datetime.now(timezone.utc)
             if "life" in body:
-                life, end = life_calendar(body, now)
+                life = life_calendar(body, now)
+                end = life_deadline(life)
             else:
                 values = {field: body.get(field, 0) for field in DURATION_FIELDS}
                 if any(type(value) is not int or value < 0 or value > 9999 for value in values.values()):

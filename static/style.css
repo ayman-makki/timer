@@ -74,7 +74,7 @@ h1{font-size:clamp(32px,3.55vw,54px);letter-spacing:-.035em;text-wrap:balance}
 .delete-button:hover{color:var(--red);background:#ffaba012}
 .delete-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .card-main{margin-top:18px}
-.countdown-row{padding:22px 16px;border:1px solid #304749;border-radius:10px;background:#051619;box-shadow:inset 0 2px 8px #0003}
+.countdown-row{padding:22px 16px;border:1px solid #304749;border-radius:10px;background:#000}
 .clock-face{--cols:4;--col-gap:clamp(8px,1.2vw,18px);container-type:inline-size;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:var(--col-gap);min-width:0}
 .countdown-part{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;max-width:100%}
 .clock-time{grid-column:1/-1}
@@ -82,7 +82,7 @@ h1{font-size:clamp(32px,3.55vw,54px);letter-spacing:-.035em;text-wrap:balance}
 /* Every total shares one digit height: the widest total (--clock-w, SVG units, set by app.js) plus one digit of air fills its column. */
 .countdown-row .countdown-value{display:block;flex:none;width:auto;max-width:100%;height:min(var(--digit-h,54px),calc((100cqi - (var(--cols) - 1) * var(--col-gap)) / var(--cols) * 82 / (var(--clock-w,40) + 40)));overflow:visible}
 .countdown-row .clock-time .countdown-value{height:min(var(--time-h,54px),calc(100cqi * 82 / 330))}
-.segment{fill:#13292b}.segment.lit{fill:var(--gold);filter:drop-shadow(0 0 2px #e6b86433)}
+.segment{fill:#301011}.segment.lit{fill:#ff353c;filter:drop-shadow(0 0 2px #ff242488)}
 .clock-complete{display:flex;flex-direction:column;gap:8px;text-align:center;color:var(--muted);font-size:14px}
 .clock-complete strong{color:var(--gold);font:22px var(--serif)}
 #add-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:16px}
@@ -166,8 +166,8 @@ fieldset{padding:0;margin:20px 0;border:0;min-width:0}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 html:has(#slideshow[open]){overflow:hidden}
-#slideshow{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:var(--paper)}
-#stage{display:flex;flex-direction:column;height:100%;background:var(--paper)}
+#slideshow{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:#000}
+#stage{display:flex;flex-direction:column;height:100%;background:#000}
 .slide-controls{display:flex;align-items:center;gap:8px;padding:clamp(8px,2vmin,24px) 4vw;color:var(--muted)}
 #slide-position{margin-right:auto;font-variant-numeric:tabular-nums;letter-spacing:.1em}
 .slide-controls .button{background:var(--panel);color:inherit;border-color:var(--line)}
@@ -180,7 +180,7 @@ html:has(#slideshow[open]){overflow:hidden}
 #stage .timer-title{font-size:clamp(22px,5vmin,72px);line-height:1.15;text-wrap:balance}
 #stage .target-date{font-size:clamp(12px,2vmin,28px);color:#b7b6b4}
 #stage .card-main{margin-top:6vmin}
-#stage .countdown-row{padding:0;border:0;box-shadow:none;background:none}
+#stage .countdown-row{padding:0;border:0}
 #stage .clock-face{--col-gap:3vw;row-gap:6vmin}
 #stage .countdown-part{gap:2vmin}
 #stage .countdown-unit{font-size:clamp(11px,2.2vmin,32px);letter-spacing:.14em}
@@ -224,16 +224,16 @@ dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
 .life-dates input,.life-inputs input{min-width:0;padding:9px}
 #life-preview{display:block;margin-top:14px;background:var(--soft);color:var(--gold);padding:10px 12px;border-radius:7px;font-weight:600;font-size:13px}
 #life-preview.invalid{background:#402522;color:var(--red)}
-.life-card{grid-column:1/-1;--past:#576d70;--present:#ff934f;--free:#84c6b4;--reserved:#253f43;--secondary:var(--muted)}
+.life-card{grid-column:1/-1;--past:#576d70;--present:#ff934f;--free:#84c6b4;--secondary:var(--muted)}
 .life-view{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(16px,3vw,48px);margin-top:12px;align-items:center}
-.life-summary{padding:clamp(16px,2vw,32px);background:#071e21;border-radius:12px;color:var(--gold)}
+.life-summary{min-width:0;text-align:center;padding:clamp(14px,1.8vw,26px);background:#000;border-radius:12px}
+.life-summary:has(+ .life-grid[hidden]){grid-column:1/-1;width:min(100%,520px);justify-self:center}
 .life-summary p{margin:0}
-.life-summary .eyebrow{color:var(--secondary)}
-.life-total{font-size:clamp(15px,1.5vw,22px);line-height:1.2;font-weight:500}
-.life-weeks{display:block;font-size:clamp(48px,5vw,80px);letter-spacing:-.055em;font-weight:600;font-variant-numeric:tabular-nums}
-.life-summary .life-remainder{font-variant-numeric:tabular-nums;margin-top:7px;font-size:1.2em}
-.life-summary .life-horizon,.life-deductions{color:var(--secondary);font-size:.85em}
-.life-summary .life-horizon{margin-top:8px}
+.life-summary .countdown-row{padding:0;border:0;margin:18px 0}
+.life-summary .clock-face{--cols:2}
+.life-summary .countdown-unit{font-size:11px}
+.life-summary .life-horizon{color:var(--ink);font-weight:600}
+.life-deductions{color:var(--secondary);font-size:.85em}
 .life-summary .life-daily{margin:1.1em 0 .25em;border-top:1px solid #829a8644;padding-top:1em;font-weight:600}
 .life-grid{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;color:var(--secondary);font-size:12px;min-width:0;height:clamp(310px,31vw,405px)}
 .life-grid figcaption,.life-legend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
@@ -242,13 +242,10 @@ dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
 .life-legend{justify-content:center;column-gap:1.5em}
 .life-legend span{display:inline-flex;align-items:center;gap:.45em}
 .life-legend span::before{content:"";width:.8em;height:.8em;border-radius:2px;background:var(--key)}
-.past-key{--key:var(--past)}.present-key{--key:var(--present)}.free-key{--key:var(--free)}.reserved-key{--key:var(--reserved)}
+.past-key{--key:var(--past)}.present-key{--key:var(--present)}.free-key{--key:var(--free)}
 @media(max-width:760px){
   .life-view{grid-template-columns:minmax(0,1fr)}
-  .life-grid{height:clamp(385px,140vw,540px);font-size:11px}
-  .life-summary{text-align:center}
-  .life-weeks{display:inline;margin-right:4px}
-  .life-summary .life-remainder{margin-top:2px}
+  .life-grid{height:min(540px,calc(94px + 1.55vw * var(--life-rows)));font-size:11px}
   .life-summary .life-daily{margin-top:.6em;padding-top:.6em}
   .life-legend{column-gap:1em}
 }
@@ -258,27 +255,28 @@ dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
   .life-dates{grid-template-columns:minmax(0,1fr)}
   .life-grid figcaption{justify-content:center}
 }
-#stage .life-card{--past:#87968e;--free:#63d9b5;--present:#ff934f;--reserved:#343e3b;--secondary:#bac6c1;--ink:#fff;gap:3vmin;padding-bottom:3vmin}
+#stage .life-card{--past:#87968e;--free:#63d9b5;--secondary:#bac6c1;--ink:#fff;gap:3vmin;padding-bottom:3vmin}
 #stage .life-view{margin:0;flex:1;min-height:0}
-#stage .life-summary{color:#fff;background:none;padding:0;font-size:clamp(13px,2vmin,36px)}
-#stage .life-summary .eyebrow{font-size:.8em;color:var(--free)}
-#stage .life-total{font-size:1.5em}
-#stage .life-weeks{font-size:clamp(48px,11vmin,180px)}
+#stage .life-summary{color:#fff;padding:0;font-size:clamp(13px,2vmin,36px)}
+#stage .life-summary .eyebrow{font-size:.85em}
+#stage .life-summary .countdown-row{margin:2vmin 0}
+#stage .life-summary .clock-face{--col-gap:2vmin;row-gap:2vmin}
+#stage .life-summary .countdown-part{gap:1vmin}
+#stage .life-summary .countdown-unit{font-size:clamp(9px,1.6vmin,26px)}
+#stage .life-summary .countdown-value{--digit-h:min(9vmin,7dvh);--time-h:min(11vmin,9dvh)}
 #stage .life-grid{height:100%;min-height:0;font-size:clamp(11px,1.9vmin,30px);gap:1.5vmin}
 @media(orientation:portrait){
   #stage .life-view{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:2vmin}
-  #stage .life-weeks{display:inline;margin-right:5px}
+  #stage .life-view:has(.life-grid[hidden]){grid-template-rows:1fr}
+  #stage .life-grid{max-height:calc(100px + 1.8vw * var(--life-rows))}
   #stage .life-summary .life-daily{margin-top:.5em;padding-top:.5em}
-  #stage .life-grid{min-height:200px}
 }
 @media(orientation:landscape){
   #stage .life-view{grid-template-columns:minmax(0,1fr) minmax(0,2fr);grid-template-rows:minmax(0,1fr)}
-  #stage .life-weeks{display:block}
 }
 @media(orientation:landscape) and (max-height:520px){
   #stage .life-card{gap:1vmin;padding-top:0}
   #stage .life-summary{font-size:11px}
-  #stage .life-weeks{font-size:36px}
   #stage .life-summary .life-daily{margin-top:.4em;padding-top:.4em}
   #stage .life-legend{column-gap:1em}
 }

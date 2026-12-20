@@ -1,8 +1,9 @@
-import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js";
+import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDeadline } from "./life.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
   const units = [{ label: "années", seconds: 31556952 }, { label: "mois", seconds: 2629746 }, { label: "semaines", seconds: 604800 }, { label: "jours", seconds: 86400 }];
+  const lifeUnits = units.slice(2);
   const formatWhole = (amount) => String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
   let authenticated = false;
@@ -203,7 +204,7 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
   }
 
   function updateClock(card, seconds) {
-    const amounts = units.map((unit) => Math.floor(seconds / unit.seconds));
+    const amounts = card.units.map((unit) => Math.floor(seconds / unit.seconds));
     amounts.forEach((amount, index) => updateClockPart(card.parts[index], amount));
     // One digit scale per clock: CSS fits the widest total into its column.
     let clockWidth = 0;
@@ -218,25 +219,30 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
     const remainder = whole % 60;
     const time = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
     updateClockPart(card.time, time);
-    const description = amounts.map((amount, index) => `${formatWhole(amount)} ${units[index].label}`).join(", ")
+    const description = amounts.map((amount, index) => `${formatWhole(amount)} ${card.units[index].label}`).join(", ")
       + `, ${hours} h ${minutes} min ${remainder} s`;
     if (card.readable.textContent !== description) card.readable.textContent = description;
   }
 
-  function createClock() {
+  function createClock(isLife) {
+    const displayUnits = isLife ? lifeUnits : units;
     const element = node("div", "countdown-row");
     const readable = node("span", "sr-only");
     const face = node("div", "clock-face");
     face.setAttribute("aria-hidden", "true");
-    const parts = units.map((unit) => createClockPart(unit.label));
+    const parts = displayUnits.map((unit) => createClockPart(unit.label));
     const time = createClockPart();
     time.element.classList.add("clock-time");
     face.append(...parts.map((part) => part.element), time.element);
-    const complete = node("div", "clock-complete");
-    complete.hidden = true;
-    complete.append(node("strong", "", "L’échéance est passée."), node("span", "", "Il est encore temps de faire le bien."));
-    element.append(readable, face, complete);
-    return { element, face, readable, complete, parts, time, finished: null };
+    element.append(readable, face);
+    const clock = { element, face, readable, parts, time, units: displayUnits };
+    if (!isLife) {
+      clock.complete = node("div", "clock-complete");
+      clock.complete.hidden = true;
+      clock.complete.append(node("strong", "", "L’échéance est passée."), node("span", "", "Il est encore temps de faire le bien."));
+      element.append(clock.complete);
+    }
+    return clock;
   }
 
   function renderCards() {
@@ -269,16 +275,15 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
         remove.type = "button";
         remove.addEventListener("click", () => openDelete(timer.id));
         top.append(heading, remove);
-        card = { element, title, target, remove };
+        card = { element, title, target, remove, clock: createClock(Boolean(timer.life)) };
         element.append(top);
         if (timer.life) {
           element.classList.add("life-card");
           target.remove();
-          card.life = createLifeView(timer);
+          card.life = createLifeView(timer.life, card.clock.element);
           element.append(card.life.element);
         } else {
           const main = node("div", "card-main");
-          card.clock = createClock();
           main.append(card.clock.element);
           element.append(main);
         }
@@ -289,7 +294,7 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
       }
       previous = card.element;
       card.title.textContent = timer.title;
-      if (card.clock) card.target.textContent = `Le ${dateFormat.format(new Date(timer.ends_at))} · heure locale`;
+      if (!card.life) card.target.textContent = `Le ${dateFormat.format(new Date(timer.ends_at))} · heure locale`;
       card.remove.setAttribute("aria-label", `Supprimer ${timer.title}`);
     }
     $("timer-count").textContent = formatWhole(timers.length);
@@ -368,14 +373,15 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
     for (const timer of timers) {
       const card = cards.get(timer.id);
       if (!card) continue;
+      const clock = card.clock;
+      const end = card.life?.end ?? Date.parse(timer.ends_at);
+      const seconds = Math.max(0, (end - now) / 1000);
+      const finished = seconds === 0;
+      if (!finished || card.life) updateClock(clock, seconds);
       if (card.life) {
         card.life.update(now);
         continue;
       }
-      const clock = card.clock;
-      const seconds = Math.max(0, (Date.parse(timer.ends_at) - now) / 1000);
-      const finished = seconds === 0;
-      if (!finished) updateClock(clock, seconds);
       if (clock.finished !== finished) {
         clock.face.hidden = finished;
         clock.readable.hidden = finished;
@@ -554,7 +560,7 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
   function localTimer(data, id) {
     const now = new Date();
     if (data.life) {
-      const end = birthday(data.life.birth_date, data.life.lifespan);
+      const end = lifeDeadline(data.life);
       return { id, ...data, created_at: now.toISOString(), ends_at: end.toISOString() };
     }
     const end = new Date(now);
@@ -614,10 +620,11 @@ import { birthday, createLifeView, dailyMinutes, formatMinutes } from "./life.js
   }
 
   function previewLife() {
-    const minutes = dailyMinutes(lifeInputs());
+    const life = lifeInputs();
+    const minutes = dailyMinutes(life);
     const message = minutes < 0 ? "Les durées cumulées dépassent 24 h par jour." : "";
     $("hygiene-minutes").setCustomValidity(message);
-    $("life-preview").textContent = message || `${formatMinutes(minutes)} disponibles par jour`;
+    $("life-preview").textContent = message || `${availableLifetime(life)} · ${formatMinutes(minutes)} par jour`;
     $("life-preview").classList.toggle("invalid", Boolean(message));
   }
 

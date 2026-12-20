@@ -84,15 +84,15 @@ Year and month inputs are added as UTC calendar offsets, clamping the day to the
 
 Each timer displays four independent totals: years, months, weeks and days. Each is rounded down from the entire remaining duration. A year is **365.2425 days**, a month is **365.2425 / 12 days**, a week is **7 days**, and a day is **24 hours**. Year/month totals are approximate fixed equivalents, not a fresh calendar calculation. Under one day, all four totals are zero.
 
-The seven-segment display shows the four totals on the first line and `HH:MM:SS` on the second. The second line counts down the time left after subtracting whole days: 2 days, 3 hours and 4 minutes displays `03:04:00`. Numbers in the totals are grouped with spaces (for example, `3 000 000`). Desktop shows two timer cards per row; mobile shows one.
+The red-on-black seven-segment display shows the four totals on the first line and `HH:MM:SS` on the second. The second line counts down the time left after subtracting whole days: 2 days, 3 hours and 4 minutes displays `03:04:00`. Numbers in the totals are grouped with spaces (for example, `3 000 000`). Desktop shows two timer cards per row; mobile shows one.
 
 Choose **Nouveau rappel** for a countdown or **Vie en semaines** for a life calendar. Both appear on the shared dashboard, work offline and rotate together in full screen.
 
 ## Life in weeks
 
-Enter a birth date and target age (1–120 years). Each row starts on a birthday and contains 52 cells. The final week includes the extra day or two before the next birthday. Orange marks the current week. Future cells show the share available versus deducted. Birth dates and daily routines are shared with everyone who can access the instance.
+Enter a birth date and target age (1–120 years). Sleep (hours, rounded to the nearest minute), meals (minutes) and hygiene (minutes) reduce the **whole lifespan** before elapsed time is subtracted. Blank fields deduct nothing. For example, 60 years with 8 hours of sleep per day gives **40 available years** (60 × 16/24). For someone born in 1990 the calendar ends on their birthday in 2030. Birth dates and routines are shared with everyone who can access the instance.
 
-Sleep (hours, rounded to the nearest minute), eating (minutes) and hygiene (minutes) are optional daily deductions. For example, 8 hours of sleep, 60 minutes of meals and 30 minutes of hygiene leave **14 h 30 per day**. The countdown shows the equivalent full weeks, days and time available: the exact interval until the target birthday at midnight UTC multiplied by 14.5/24 in this example. February 29 birthdays use February 28 in non-leap years. Blank fields deduct nothing; 24 hours of deductions or a past target leaves zero available time.
+The grid stops at the adjusted age. Each full row starts on a birthday and contains 52 cells, with the last week including the extra day or two. Orange marks the current week. Fractional years use the actual time between birthdays at midnight UTC; February 29 becomes February 28 in non-leap years. The red counters show independent totals of remaining weeks and days, plus `HH:MM:SS` after whole days. They run at normal speed and stop at zero.
 
 ## Full screen
 
