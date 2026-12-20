@@ -22,3 +22,40 @@
 .sync-status{margin:20px 0 0;padding:12px 16px;border-radius:9px;background:var(--soft);color:var(--green-dark);font-size:13px}
 @media(display-mode:standalone){#install{display:none}}
 @media(max-width:720px){.site-header{flex-wrap:wrap;gap:12px}.header-right{flex-wrap:wrap;gap:8px}.timer-list{grid-template-columns:minmax(0,1fr)}#create-dialog{padding:22px}#create-dialog .duration-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.timer-actions{display:flex;align-items:center;gap:16px}
+#fullscreen{border-color:var(--line);white-space:nowrap}
+#fullscreen svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media(max-width:600px){.timer-actions .live-indicator{display:none}.section-heading{flex-wrap:wrap}#fullscreen{padding:8px 10px}}
+html:has(#slideshow[open]){overflow:hidden}
+#slideshow{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:#0d0d0e;color:white}
+#stage{display:flex;flex-direction:column;height:100%;background:#0d0d0e}
+.slide-controls{display:flex;align-items:center;gap:8px;padding:clamp(8px,2vmin,24px) 4vw;color:#ddd9d7}
+#slide-position{margin-right:auto;font-variant-numeric:tabular-nums;letter-spacing:.1em}
+.slide-controls .button{background:#242426;color:inherit;border-color:#39393c}
+.slide-controls .button:hover{background:#37373a}
+#stage .timer-list{display:block;position:relative;flex:1;overflow:hidden}
+#stage .delete-button,#stage .add-timer-card,#stage .timer-card::before,#stage .timer-card{display:none}
+#stage .timer-card{position:absolute;inset:0;flex-direction:column;justify-content:safe center;overflow-y:auto;padding:2vmin 4vw 6vmin;background:transparent;border:0;border-radius:0;text-align:center}
+#stage .timer-card.current{display:flex}
+#stage .card-top{justify-content:center}
+#stage .timer-title{font-size:clamp(22px,5vmin,72px);line-height:1.15;text-wrap:balance}
+#stage .target-date{font-size:clamp(12px,2vmin,28px);color:#b7b6b4}
+#stage .card-main{margin-top:6vmin}
+#stage .countdown-row{padding:0;border:0;box-shadow:none;background:none}
+#stage .clock-face{gap:6vmin 3vw}
+#stage .countdown-part{gap:2vmin}
+#stage .countdown-unit{font-size:clamp(11px,2.2vmin,32px);letter-spacing:.14em}
+#stage .countdown-value{width:auto;height:min(14dvh,14vw)}
+#stage .clock-time .countdown-value{height:min(24dvh,23vw)}
+#stage .clock-complete{font-size:clamp(15px,3vmin,36px)}
+#stage .clock-complete strong{font-size:clamp(28px,7vmin,96px)}
+@media(orientation:portrait){
+  #stage .clock-face{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #stage .countdown-value{height:min(12dvh,22vw)}
+}
+@media(prefers-reduced-motion:no-preference){
+  #stage .timer-card.leaving{display:flex;animation:slide-out .65s ease-in-out forwards}
+  #stage .timer-list:has(.leaving) .current{animation:slide-in .65s ease-in-out}
+}
+@keyframes slide-in{from{transform:translateX(-100%)}}
+@keyframes slide-out{to{transform:translateX(100%)}}

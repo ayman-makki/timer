@@ -88,6 +88,8 @@ The red seven-segment display shows the four totals on the first line and `HH:MM
 
 The dashboard is reserved for timers. Use the header's **Nouveau minuteur** button or the final add-timer card to open the creation modal.
 
+Choose **Plein écran** to show one timer at a time in dashboard order. Every 10 seconds the next timer slides in from the left, looping back to the first. **Pause** stops the rotation without stopping the countdown; **Reprendre** restarts it. Choose **Quitter** or press Escape to return to the dashboard. Browsers without fullscreen support use the available window instead.
+
 ## Backups
 
 SQLite can have active journal/WAL sidecar files. **Do not copy only the database file while the app is running.** Use SQLite's online backup API or the `sqlite3` shell's `.backup` command against the actual database file:

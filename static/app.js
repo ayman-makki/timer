@@ -95,6 +95,8 @@
   }
 
   function showLogin() {
+    slideshow.close();
+    $("fullscreen").hidden = true;
     authenticated = false;
     sessionEpoch += 1;
     timers = [];
@@ -263,8 +265,74 @@
     }
     $("timer-count").textContent = formatWhole(timers.length);
     $("empty").hidden = timers.length !== 0;
+    $("fullscreen").hidden = timers.length === 0;
+    if (slideshow.open) syncSlides();
     tick();
   }
+
+  const slideshow = $("slideshow");
+  const stage = $("stage");
+  const pauseSlides = $("pause-slides");
+  let slideId = null;
+  let rotation = null;
+  let paused = false;
+
+  function syncSlides(advance = false) {
+    if (!timers.length) { slideshow.close(); return; }
+    let index = timers.findIndex((timer) => timer.id === slideId);
+    if (advance && index >= 0 && timers.length > 1) {
+      const previous = cards.get(slideId).element;
+      previous.classList.remove("current");
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) previous.classList.add("leaving");
+      index = (index + 1) % timers.length;
+    }
+    if (index < 0) index = 0;
+    slideId = timers[index].id;
+    cards.get(slideId).element.classList.add("current");
+    $("slide-position").textContent = `${index + 1} / ${timers.length}`;
+    pauseSlides.hidden = timers.length === 1;
+    pauseSlides.textContent = paused ? "Reprendre" : "Pause";
+    if (paused || timers.length === 1) {
+      clearInterval(rotation);
+      rotation = null;
+    } else if (rotation === null) {
+      rotation = setInterval(() => syncSlides(true), 10000);
+    }
+  }
+
+  $("fullscreen").addEventListener("click", () => {
+    // Move the live cards so the same clock and sync logic drive both views.
+    stage.append($("timers"));
+    slideshow.showModal();
+    syncSlides();
+    if (document.fullscreenEnabled) {
+      stage.requestFullscreen().catch(() => {
+        // The viewport-sized dialog stays usable if the browser denies fullscreen.
+      });
+    }
+  });
+  pauseSlides.addEventListener("click", () => {
+    paused = !paused;
+    syncSlides();
+  });
+  $("exit-slides").addEventListener("click", () => slideshow.close());
+  stage.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) slideshow.close();
+  });
+  stage.addEventListener("animationend", (event) => {
+    if (event.animationName === "slide-out") event.target.classList.remove("leaving");
+  });
+  slideshow.addEventListener("close", () => {
+    clearInterval(rotation);
+    rotation = null;
+    paused = false;
+    slideId = null;
+    if (document.fullscreenElement === stage) document.exitFullscreen();
+    for (const slide of stage.querySelectorAll(".current, .leaving")) {
+      slide.classList.remove("current", "leaving");
+    }
+    $("timer-grid").append($("timers"));
+  });
 
   function tick() {
     if (!authenticated) return;
