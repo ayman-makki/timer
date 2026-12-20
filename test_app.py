@@ -51,6 +51,31 @@ class TimerTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/timers").json["timers"], [])
         self.assertEqual(self.client.delete("/api/timers/" + timer["id"], json={}, headers=HEADERS).status_code, 404)
 
+    def test_offline_replay_keeps_deadline_and_does_not_duplicate_or_resurrect_timers(self):
+        body = dict(id="1df423de9a82405697097a9342cae1ba", title="Offline",
+                    created_at="2024-01-31T23:59:20.123Z", months=1, minutes=2)
+        response = self.post("/api/timers", body)
+        self.assertEqual(response.status_code, 201)
+        timer = response.json["timer"]
+        self.assertEqual(timer["ends_at"], "2024-03-01T00:01:20.123Z")
+        self.client = create_app(self.config).test_client()
+        self.assertEqual(self.post("/api/timers", body).json["timer"], timer)
+        self.assertEqual(self.post("/api/timers", {**body, "title": "Different"}).status_code, 409)
+        self.assertEqual(self.client.get("/api/timers").json["timers"], [timer])
+        self.client.delete("/api/timers/" + body["id"], json={}, headers=HEADERS)
+        self.assertEqual(self.post("/api/timers", body).status_code, 410)
+        self.assertEqual(self.client.get("/api/timers").json["timers"], [])
+
+    def test_offline_creation_requires_a_valid_id_and_utc_start(self):
+        timer_id = "1df423de9a82405697097a9342cae1ba"
+        start = "2024-01-31T23:59:20.123Z"
+        for fields in (dict(id=timer_id), dict(created_at=start), dict(id="bad-id", created_at=start),
+                       dict(id=timer_id, created_at=start[:-1]), dict(id=timer_id, created_at="bad-date")):
+            with self.subTest(fields=fields):
+                response = self.post("/api/timers", dict(title="Offline", days=1, **fields))
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.client.get("/api/timers").json["timers"], [])
+
     def test_fresh_database_uses_current_schema(self):
         with closing(sqlite3.connect(Path(self.storage.name) / "timers.sqlite3")) as connection:
             self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)

@@ -2,6 +2,18 @@
 
 A responsive countdown app with a Flask backend and persistent SQLite storage. Timers are shared by everyone using the same instance; there are no separate user accounts or private timer lists.
 
+## Install and use offline
+
+Serve Minuteur over **HTTPS** (or `localhost` for development). Select **Installer Minuteur** in the footer, or use the browser menu:
+
+- **iPhone:** Safari → Share → Add to Home Screen → Add. Leave **Open as Web App** enabled if offered.
+- **Android:** Chrome → ⋮ → Add to Home screen → Install.
+- **Mac:** Safari (macOS Sonoma or newer) → File → Add to Dock, or use Chrome’s install icon in the address bar.
+
+Open the installed app **once while online**, sign in if required, and let the timer list load. The installed app may have separate storage from the browser. Once loaded, you can reopen it offline, view the countdowns and create or delete timers. Changes sync with the shared list when the app is open and connected again. A timer starts when you save it, not when it syncs. Keep the device clock accurate.
+
+Use a trusted device: the last list and unsynced changes are stored locally and readable without a network check. Passwords are not saved by the app. Sign out online to clear the local copy. If the server rejects an expired session, sign in again to sync pending changes. Clearing site data or removing the app can erase unsynced changes.
+
 ## Local development
 
 Requires Python 3.12.

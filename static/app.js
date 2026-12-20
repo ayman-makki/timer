@@ -12,6 +12,31 @@
   let timers = [];
   let deleteId = null;
   const cards = new Map();
+  const storageKey = "minuteur.workspace.v1";
+  let offline = !navigator.onLine;
+  let storageAvailable = true;
+  let installPrompt;
+  let retryDelay = 2000;
+  let reconnectTimer;
+
+  $("install").addEventListener("click", async () => {
+    if (!installPrompt) { $("install-dialog").showModal(); return; }
+    const prompt = installPrompt;
+    installPrompt = null;
+    await prompt.prompt();
+  });
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    installPrompt = event;
+  });
+  window.addEventListener("appinstalled", () => { $("install").hidden = true; });
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      if (navigator.onLine && !navigator.serviceWorker.controller) {
+        setError("list-error", "L’accès hors connexion n’a pas pu être préparé. Rechargez la page en ligne.");
+      }
+    });
+  }
 
   class ApiError extends Error {
     constructor(message, status) { super(message); this.status = status; }
@@ -23,6 +48,51 @@
   }
 
   function announce(message) { $("announcement").textContent = message; }
+
+  function snapshot() {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey));
+    } catch (error) {
+      if (error.name !== "SecurityError" && !(error instanceof SyntaxError)) throw error;
+      storageAvailable = false;
+      return null;
+    }
+  }
+
+  function saveSnapshot(state, required = true) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch (error) {
+      if (error.name !== "QuotaExceededError" && error.name !== "SecurityError") throw error;
+      storageAvailable = false;
+      if (required) throw new Error("Stockage local indisponible. Libérez de l’espace puis réessayez.");
+    }
+  }
+
+  function showStatus(pending) {
+    let message = "";
+    if (!storageAvailable) message = "Stockage local indisponible. La copie hors connexion ne peut pas être mise à jour.";
+    else if (offline) message = pending
+      ? "Hors connexion · Modifications enregistrées sur cet appareil. Synchronisation au retour du réseau."
+      : "Hors connexion · Minuteurs enregistrés sur cet appareil.";
+    else if (pending) message = "Modifications enregistrées sur cet appareil · Synchronisation en attente.";
+    $("sync-status").textContent = message;
+    $("sync-status").hidden = !message;
+    document.querySelector(".live-indicator").hidden = Boolean(message);
+  }
+
+  function lockSnapshot() {
+    const state = snapshot();
+    if (!state || state.locked) return;
+    if (!state.pending.length) localStorage.removeItem(storageKey);
+    else {
+      // Keep unsent changes for the next sign-in, not a readable offline session.
+      const ids = new Set(state.pending.map((item) => item.id));
+      state.timers = state.timers.filter((timer) => ids.has(timer.id));
+      state.locked = true;
+      saveSnapshot(state);
+    }
+  }
 
   function showLogin() {
     authenticated = false;
@@ -43,7 +113,7 @@
   async function api(path, options = {}) {
     let response;
     try {
-      response = await fetch(path, { credentials: "same-origin", cache: "no-store", ...options, headers: { "Content-Type": "application/json", "X-Requested-With": "Minuteur", ...options.headers } });
+      response = await fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(10000), ...options, headers: { "Content-Type": "application/json", "X-Requested-With": "Minuteur", ...options.headers } });
     } catch (_) { throw new ApiError("Connexion impossible. Vérifiez votre réseau puis réessayez.", 0); }
     let data = null;
     if (response.status !== 204) {
@@ -51,6 +121,7 @@
     }
     if (!response.ok) {
       if (response.status === 401 && path !== "/api/login") {
+        lockSnapshot();
         showLogin();
         setError("login-error", "Votre session a expiré. Reconnectez-vous ; votre formulaire est conservé.");
       }
@@ -143,6 +214,7 @@
     for (const [id, card] of cards) {
       if (!activeIds.has(id)) { card.element.remove(); cards.delete(id); }
     }
+    let previous = null;
     for (const timer of timers) {
       let card = cards.get(timer.id);
       if (!card) {
@@ -180,8 +252,11 @@
         element.append(top, main);
         card = { element, title, target, remove, face, readable, complete, parts, time, finished: null };
         cards.set(timer.id, card);
-        $("timers").insertBefore(element, $("add-timer"));
       }
+      if (!card.element.isConnected || card.element.previousElementSibling !== previous) {
+        $("timers").insertBefore(card.element, previous ? previous.nextElementSibling : $("timers").firstElementChild);
+      }
+      previous = card.element;
       card.title.textContent = timer.title;
       card.target.textContent = `Le ${dateFormat.format(new Date(timer.ends_at))} · heure locale`;
       card.remove.setAttribute("aria-label", `Supprimer ${timer.title}`);
@@ -211,25 +286,97 @@
     }
   }
 
-  async function refreshTimers() {
-    if (!authenticated) return;
-    if (refreshPending) return refreshPending;
-    const epoch = sessionEpoch;
-    $("list-loading").hidden = false;
-    refreshPending = (async () => {
+  function display(state) {
+    timers = state.timers;
+    renderCards();
+    showStatus(state.pending.length);
+  }
+
+  function withLock(name, work) {
+    return navigator.locks ? navigator.locks.request(name, work) : work();
+  }
+
+  async function sendChange(change) {
+    if (change.create) {
       try {
-        const data = await api("/api/timers");
-        if (!authenticated || epoch !== sessionEpoch) return;
-        timers = data.timers;
-        renderCards();
-        setError("list-error");
+        await api("/api/timers", { method: "POST", body: JSON.stringify(change.create) });
       } catch (error) {
-        if (error.status !== 401 && epoch === sessionEpoch) setError("list-error", `${error.message} Vos moments seront actualisés au retour sur cet onglet.`);
-      } finally {
-        $("list-loading").hidden = true;
-        refreshPending = null;
+        if (error.status !== 410) throw error; // A prior replay succeeded and was since deleted.
       }
-    })();
+      return;
+    }
+    try {
+      await api(`/api/timers/${encodeURIComponent(change.id)}`, { method: "DELETE", body: "{}" });
+    } catch (error) {
+      if (error.status !== 404) throw error; // Already deleted on another device.
+    }
+  }
+
+  async function sync(epoch) {
+    // Serialize network replays across tabs. Never hold the storage lock during I/O.
+    while (authenticated && epoch === sessionEpoch) {
+      const state = snapshot();
+      if (state?.locked) return;
+      const change = state?.pending[0];
+      if (change) await sendChange(change);
+      const data = change ? null : await api("/api/timers");
+      const done = await withLock(storageKey, () => {
+        if (!authenticated || epoch !== sessionEpoch) return true;
+        const current = snapshot();
+        if (current?.locked || (state && !current)) return true;
+        if (change) {
+          // A deletion may have replaced an in-flight creation.
+          const head = current.pending[0];
+          if (head?.id === change.id && Boolean(head.create) === Boolean(change.create)) {
+            current.pending.shift();
+            saveSnapshot(current);
+          }
+          return false;
+        }
+        if (current?.pending.length) return false;
+        const fresh = { timers: data.timers, pending: [], protectedSpace };
+        offline = false;
+        retryDelay = 2000;
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+        if (storageAvailable) saveSnapshot(fresh, false);
+        display(fresh);
+        setError("list-error");
+        return true;
+      });
+      if (done) return;
+    }
+  }
+
+  // Wi-Fi can stay connected through a network outage, so there may be no online event.
+  function scheduleReconnect() {
+    if (reconnectTimer || !navigator.onLine || document.hidden) return;
+    reconnectTimer = setTimeout(reconnect, retryDelay);
+    retryDelay = Math.min(60000, retryDelay * 2);
+  }
+
+  function reconnect() {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+    if (authenticated) refreshTimers();
+    else if (!$("boot").hidden && !$("retry").hidden) start();
+  }
+
+  function refreshTimers() {
+    if (!authenticated || refreshPending) return refreshPending;
+    const epoch = sessionEpoch;
+    $("list-loading").hidden = timers.length !== 0;
+    refreshPending = withLock(`${storageKey}.sync`, () => sync(epoch)).catch((error) => {
+      if (epoch !== sessionEpoch) return;
+      offline = error.status === 0 || error.status >= 500;
+      const state = snapshot();
+      showStatus(state?.pending.length);
+      if (!offline || !state) setError("list-error", error.message);
+      if (offline) scheduleReconnect();
+    }).finally(() => {
+      $("list-loading").hidden = true;
+      refreshPending = null;
+    });
     return refreshPending;
   }
 
@@ -238,20 +385,36 @@
     try {
       const session = await api("/api/session");
       protectedSpace = session.password_required;
-      if (protectedSpace && !session.authenticated) { showLogin(); return; }
-      authenticated = true;
-      sessionEpoch += 1;
-      $("boot").hidden = true;
-      $("login-panel").hidden = true;
-      $("workspace").hidden = false;
-      $("logout").hidden = !protectedSpace;
-      $("new-timer").hidden = false;
-      await refreshTimers();
+      if (protectedSpace && !session.authenticated) { lockSnapshot(); showLogin(); return; }
+      offline = false;
     } catch (error) {
-      $("boot").querySelector("p").textContent = error.message;
-      $("boot").querySelector(".spinner").hidden = true;
-      $("retry").hidden = false;
+      const saved = snapshot();
+      offline = error.status === 0 || error.status >= 500;
+      if (offline) scheduleReconnect();
+      if (!saved || saved.locked || !offline) {
+        $("boot").querySelector("p").textContent = error.message;
+        $("boot").querySelector(".spinner").hidden = true;
+        $("retry").hidden = false;
+        return;
+      }
+      protectedSpace = saved.protectedSpace;
     }
+    authenticated = true;
+    sessionEpoch += 1;
+    $("boot").hidden = true;
+    $("login-panel").hidden = true;
+    $("workspace").hidden = false;
+    $("logout").hidden = !protectedSpace;
+    $("new-timer").hidden = false;
+    const saved = snapshot();
+    if (saved) {
+      if (saved.locked) {
+        saved.locked = false;
+        saveSnapshot(saved);
+      }
+      display(saved);
+    }
+    if (!offline) await refreshTimers();
   }
 
   $("login-form").addEventListener("submit", async (event) => {
@@ -271,10 +434,60 @@
 
   $("logout").addEventListener("click", async () => {
     $("logout").disabled = true;
-    try { await api("/api/logout", { method: "POST", body: "{}" }); showLogin(); setError("login-error"); }
+    try {
+      if (snapshot()?.pending.length) await refreshTimers();
+      if (snapshot()?.pending.length) {
+        setError("list-error", "Reconnectez-vous pour synchroniser vos modifications avant de vous déconnecter.");
+        return;
+      }
+      await api("/api/logout", { method: "POST", body: "{}" });
+      if (snapshot()) localStorage.removeItem(storageKey);
+      showLogin();
+      setError("login-error");
+    }
     catch (error) { if (error.status !== 401) setError("list-error", error.message); }
     finally { $("logout").disabled = false; }
   });
+
+  function localTimer(data, id) {
+    const now = new Date();
+    const end = new Date(now);
+    // Match add_duration: clamp to the target UTC month before adding days.
+    end.setUTCMonth(now.getUTCMonth() + data.years * 12 + data.months + 1, 0);
+    end.setUTCDate(Math.min(now.getUTCDate(), end.getUTCDate()) + data.days);
+    end.setUTCMinutes(now.getUTCMinutes() + data.hours * 60 + data.minutes);
+    if (end.getUTCFullYear() > 9999) throw new Error("Cette durée dépasse l’année 9999.");
+    return { id, title: data.title, created_at: now.toISOString(), ends_at: end.toISOString() };
+  }
+
+  async function changeTimer(id, data) {
+    const epoch = sessionEpoch;
+    if (!storageAvailable || !crypto.randomUUID) {
+      // Online-only browsers can still use the original server API.
+      await sendChange({ id, create: data });
+      if (refreshPending) await refreshPending;
+      await refreshTimers();
+      return;
+    }
+    await withLock(storageKey, () => {
+      if (!authenticated || sessionEpoch !== epoch) return;
+      const state = snapshot() || { timers, pending: [], protectedSpace };
+      if (state.locked) { showLogin(); return; }
+      if (data) {
+        const timer = localTimer(data, crypto.randomUUID().replaceAll("-", ""));
+        state.timers.unshift(timer);
+        state.pending.push({ id: timer.id, create: { ...data, id: timer.id, created_at: timer.created_at } });
+      } else {
+        state.timers = state.timers.filter((timer) => timer.id !== id);
+        state.pending = state.pending.filter((item) => item.id !== id);
+        state.pending.push({ id });
+      }
+      // Persist both the visible list and the outbox in one write before acknowledging.
+      saveSnapshot(state);
+      display(state);
+    });
+    if (navigator.onLine) refreshTimers();
+  }
 
   function openCreate() {
     if (!authenticated) return;
@@ -307,16 +520,11 @@
     $("create-close").disabled = true;
     const epoch = sessionEpoch;
     try {
-      const result = await api("/api/timers", { method: "POST", body: JSON.stringify(data) });
+      await changeTimer(null, data);
       if (!authenticated || epoch !== sessionEpoch) return;
-      if (refreshPending) await refreshPending;
-      if (!authenticated || epoch !== sessionEpoch) return;
-      timers = [result.timer, ...timers.filter((timer) => timer.id !== result.timer.id)];
       form.reset();
-      renderCards();
-      $("timers").prepend(cards.get(result.timer.id).element);
       $("create-dialog").close();
-      announce(`${result.timer.title} a été créé.`);
+      announce(`${data.title} a été créé.`);
     } catch (error) { setError("create-error", error.message); }
     finally { button.disabled = false; $("create-close").disabled = false; }
   });
@@ -339,11 +547,8 @@
     $("delete-cancel").disabled = true;
     const epoch = sessionEpoch;
     try {
-      await api(`/api/timers/${encodeURIComponent(id)}`, { method: "DELETE", body: "{}" });
-      if (refreshPending) await refreshPending;
+      await changeTimer(id);
       if (!authenticated || epoch !== sessionEpoch) return;
-      timers = timers.filter((timer) => timer.id !== id);
-      renderCards();
       $("delete-dialog").close();
       $("new-timer").focus();
       announce("Le moment a été supprimé.");
@@ -353,8 +558,18 @@
   $("delete-dialog").addEventListener("cancel", (event) => { if ($("delete-confirm").disabled) event.preventDefault(); });
   $("retry").addEventListener("click", start);
   $("start-first").addEventListener("click", openCreate);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && authenticated) { tick(); refreshTimers(); } });
-  window.addEventListener("online", () => { if (authenticated) refreshTimers(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); reconnect(); } });
+  window.addEventListener("storage", (event) => {
+    if (!authenticated || (event.key !== storageKey && event.key !== null)) return;
+    const state = snapshot();
+    if (!state || state.locked) { showLogin(); return; }
+    display(state);
+  });
+  window.addEventListener("offline", () => {
+    offline = true;
+    if (authenticated) showStatus(snapshot()?.pending.length);
+  });
+  window.addEventListener("online", reconnect);
   setInterval(tick, 1000);
   start();
 })();

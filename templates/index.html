@@ -3,7 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f6f2">
+  <meta name="theme-color" content="#f6f7f3">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Minuteur">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
   <title>Minuteur — Le temps devant vous</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
@@ -12,14 +18,27 @@
   <header class="site-header"><a class="brand" href="/" aria-label="Minuteur, accueil"><span class="brand-icon" aria-hidden="true">◷</span> Minuteur<span class="brand-dot">.</span></a><div class="header-right"><span class="header-note">Un peu de temps. De belles choses.</span><button id="new-timer" class="button button-primary" type="button" aria-haspopup="dialog" aria-controls="create-dialog" hidden>Nouveau minuteur</button><button id="logout" class="button button-quiet" hidden>Se déconnecter</button></div></header>
   <main>
     <section id="boot" class="state-panel" role="status"><span class="spinner" aria-hidden="true"></span><p>On prend le temps de tout préparer…</p><button id="retry" class="button button-primary" hidden>Réessayer</button></section>
-    <section id="login-panel" class="login-panel" hidden aria-labelledby="login-title"><span class="eyebrow">VOTRE ESPACE PARTAGÉ</span><h1 id="login-title">Les beaux moments<br>se gardent au chaud.</h1><p class="muted">Entrez le mot de passe pour retrouver vos comptes à rebours.</p><form id="login-form"><label for="password">Mot de passe</label><input id="password" name="password" type="password" autocomplete="current-password" required><p id="login-error" class="form-error" role="alert"></p><button class="button button-primary" type="submit">Entrer dans l’espace <span aria-hidden="true">→</span></button></form></section>
+    <section id="login-panel" class="login-panel" hidden aria-labelledby="login-title"><span class="eyebrow">VOTRE ESPACE PARTAGÉ</span><h1 id="login-title">Les beaux moments<br>se gardent au chaud.</h1><p class="muted">Entrez le mot de passe pour retrouver vos comptes à rebours.</p><form id="login-form"><label for="password">Mot de passe</label><input id="password" name="password" type="password" autocomplete="current-password" required><p id="login-error" class="form-error" role="alert"></p><button class="button button-primary" type="submit">Entrer dans l’espace <span aria-hidden="true">→</span></button></form>
+      <p class="muted">Vos minuteurs resteront accessibles hors connexion sur cet appareil. Déconnectez-vous pour effacer la copie locale.</p>
+    </section>
     <div id="workspace" hidden>
+      <p id="sync-status" class="sync-status" role="status" hidden></p>
       <div class="workspace-grid">
         <section class="timers-section" aria-labelledby="timers-title"><div class="section-heading"><div><span class="eyebrow">L’HORIZON SE DESSINE</span><h2 id="timers-title">Vos prochains moments <span id="timer-count" class="count">0</span></h2></div><span class="live-indicator"><span class="status-dot"></span> En direct</span></div><div id="list-error" class="error-banner" role="alert" hidden></div><div id="list-loading" class="muted" role="status" hidden>Chargement des moments…</div><div id="timers" class="timer-list"><button id="add-timer" class="add-timer-card" type="button" aria-haspopup="dialog" aria-controls="create-dialog"><span class="add-timer-icon" aria-hidden="true">＋</span><span>Nouveau minuteur</span></button></div><div hidden><div id="empty" hidden><button id="start-first" type="button">Nouveau minuteur</button></div></div><p class="section-footnote">Le temps passe. L’essentiel reste à venir.</p></section>
       </div>
     </div>
   </main>
-  <footer><span class="footer-brand">Minuteur.</span><span>Fait pour les moments qui comptent.</span><span>Prenez le temps.</span></footer>
+  <footer><span class="footer-brand">Minuteur.</span><button type="button" id="install" class="button button-quiet" aria-haspopup="dialog" aria-controls="install-dialog">Installer Minuteur</button><span>Prenez le temps.</span></footer>
+  <dialog id="install-dialog" aria-labelledby="install-title">
+    <form method="dialog">
+      <h2 id="install-title">Installer Minuteur</h2>
+      <p><strong>iPhone</strong> · Dans Safari, touchez Partager, puis « Sur l’écran d’accueil ».</p>
+      <p><strong>Android</strong> · Dans le menu de Chrome, choisissez « Ajouter à l’écran d’accueil », puis « Installer ».</p>
+      <p><strong>Mac</strong> · Dans Safari, choisissez Fichier → Ajouter au Dock. Dans Chrome, utilisez l’icône d’installation de la barre d’adresse.</p>
+      <p class="muted">Ouvrez l’application installée une première fois en ligne. Les minuteurs sont enregistrés sur cet appareil pour rester accessibles hors connexion. Déconnectez-vous pour effacer la copie locale.</p>
+      <div class="dialog-actions"><button class="button button-primary">Fermer</button></div>
+    </form>
+  </dialog>
   <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
   <dialog id="create-dialog" class="create-panel" aria-labelledby="create-title"><div class="create-dialog-heading"><div class="panel-heading"><span class="small-icon" aria-hidden="true">＋</span><span class="eyebrow">UN MOMENT À ATTENDRE</span></div><button id="create-close" class="button button-quiet" type="button" aria-label="Fermer la création du minuteur">Fermer</button></div><h2 id="create-title">Lancer un compte à rebours</h2><p class="muted panel-description">Donnez un nom au prochain rendez-vous.</p>
           <form id="create-form"><label for="title">Le petit nom</label><input id="title" name="title" placeholder="Ex. Notre prochaine escapade" maxlength="120" required autocomplete="off"><fieldset><legend>Dans combien de temps ?</legend><div class="duration-grid"><div><label for="years">Années</label><input id="years" name="years" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div><div><label for="months">Mois</label><input id="months" name="months" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div><div><label for="days">Jours</label><input id="days" name="days" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div><div><label for="hours">Heures</label><input id="hours" name="hours" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div><div><label for="minutes">Minutes</label><input id="minutes" name="minutes" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric" required></div></div></fieldset><p class="field-tip">La durée saisie en années et en mois suit le calendrier UTC. Le temps restant est affiché en quatre totaux indépendants, arrondis à l’entier inférieur : années, mois, semaines et jours. Pour cet affichage, une année vaut 365,2425 jours, un mois un douzième d’année et une semaine 7 jours.</p><p id="create-error" class="form-error" role="alert"></p><button type="submit" class="button button-primary create-button"><span aria-hidden="true">＋</span> Créer ce moment</button></form><div class="shared-note"><span aria-hidden="true">↗</span> Un espace partagé, des moments en commun.</div>

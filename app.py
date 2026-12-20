@@ -74,6 +74,8 @@ def create_app(config=None):
             version = initial_db.execute("PRAGMA user_version").fetchone()[0]
             if version > 2:
                 raise RuntimeError("The timer database was created by a newer application version.")
+            # Keep only IDs, so retrying a lost creation response cannot resurrect a deleted timer.
+            initial_db.execute("CREATE TABLE IF NOT EXISTS offline_receipts (id TEXT PRIMARY KEY)")
             if version < 2:
                 initial_db.execute("""CREATE TABLE timers_next (
                     id TEXT PRIMARY KEY,
@@ -159,6 +161,18 @@ def create_app(config=None):
     def index():
         return render_template("index.html")
 
+    shell = ["/", "/static/app.js", "/static/style.css", "/static/manifest.webmanifest",
+             "/static/icon-180.png", "/static/icon-192.png", "/static/icon-512.png"]
+    # A new shell must install atomically, even when only the HTML or CSS changes.
+    revision = hashlib.sha256()
+    for path in ["templates/index.html", "templates/sw.js", *shell[1:]]:
+        revision.update((Path(app.root_path) / path.lstrip("/")).read_bytes())
+
+    @app.get("/sw.js")
+    def service_worker():
+        script = render_template("sw.js", shell=shell, revision=revision.hexdigest())
+        return app.response_class(script, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
+
     @app.get("/healthz")
     def health():
         database().execute("SELECT id FROM timers LIMIT 1").fetchone()
@@ -224,21 +238,48 @@ def create_app(config=None):
                 raise ValueError("Duration fields must be whole numbers from 0 to 9999.")
             if not any(values.values()):
                 raise ValueError("Choose a duration of at least one minute.")
-            now = datetime.now(timezone.utc)
+            timer_id = body.get("id")
+            if "id" in body or "created_at" in body:
+                # Offline clients replay the original start time, not the reconnect time.
+                created_at = body.get("created_at")
+                if not isinstance(timer_id, str) or not isinstance(created_at, str):
+                    raise ValueError("Expected an offline timer ID and UTC start time.")
+                try:
+                    now = datetime.fromisoformat(created_at)
+                    if (uuid.UUID(timer_id, version=4).hex != timer_id
+                            or not created_at.endswith("Z") or now.tzinfo != timezone.utc):
+                        raise ValueError
+                except ValueError:
+                    raise ValueError("Invalid offline timer ID or UTC start time.") from None
+            else:
+                timer_id = uuid.uuid4().hex
+                now = datetime.now(timezone.utc)
             try:
                 end = add_duration(now, values)
             except (ValueError, OverflowError):
                 raise ValueError("This duration goes beyond the supported calendar (year 9999).") from None
         except ValueError as error:
             return jsonify(error=str(error)), 400
-        timer = dict(id=uuid.uuid4().hex, title=title.strip(),
+        timer = dict(id=timer_id, title=title.strip(),
                      created_at=now.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
                      ends_at=end.isoformat(timespec="milliseconds").replace("+00:00", "Z"))
         connection = database()
         with connection:
-            connection.execute(
-                "INSERT INTO timers (id,title,created_at,ends_at) VALUES (:id,:title,:created_at,:ends_at)", timer
+            if "id" in body:
+                receipt = connection.execute("INSERT OR IGNORE INTO offline_receipts VALUES (?)", (timer_id,))
+                if not receipt.rowcount:
+                    existing = connection.execute("SELECT * FROM timers WHERE id=?", (timer_id,)).fetchone()
+                    if not existing:
+                        return jsonify(error="Timer already deleted."), 410
+                    if dict(existing) != timer:
+                        return jsonify(error="This timer ID is already in use."), 409
+                    return jsonify(timer=timer)
+            inserted = connection.execute(
+                "INSERT INTO timers (id,title,created_at,ends_at) VALUES (:id,:title,:created_at,:ends_at) "
+                "ON CONFLICT(id) DO NOTHING", timer
             )
+            if not inserted.rowcount:
+                return jsonify(error="This timer ID is already in use."), 409
         return jsonify(timer=timer), 201
 
     @app.delete("/api/timers/<timer_id>")
