@@ -21,6 +21,8 @@ from werkzeug.exceptions import HTTPException
 
 
 DURATION_FIELDS = ("years", "months", "days", "hours", "minutes")
+TIMER_COLUMNS = "id,title,created_at,ends_at,life"
+TIMER_ORDER = "position, created_at DESC, id"
 
 
 def add_duration(start, values):
@@ -111,7 +113,7 @@ def create_app(config=None):
             # Explicitly include schema changes in the transaction and serialize startups.
             initial_db.execute("BEGIN IMMEDIATE")
             version = initial_db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 5:
+            if version > 6:
                 raise RuntimeError("The timer database was created by a newer application version.")
             # Keep only IDs, so retrying a lost creation response cannot resurrect a deleted timer.
             initial_db.execute("CREATE TABLE IF NOT EXISTS offline_receipts (id TEXT PRIMARY KEY)")
@@ -139,8 +141,13 @@ def create_app(config=None):
                     end = life_deadline(json.loads(life))
                     initial_db.execute("UPDATE timers SET ends_at=? WHERE id=?",
                                        (end.isoformat(timespec="milliseconds").replace("+00:00", "Z"), timer_id))
-            if version < 5:
-                initial_db.execute("PRAGMA user_version=5")
+            if version < 6:
+                # Number existing timers in their previous newest-first order.
+                initial_db.execute("ALTER TABLE timers ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
+                initial_db.execute("""UPDATE timers SET position=(SELECT COUNT(*) FROM timers AS newer
+                    WHERE newer.created_at > timers.created_at
+                       OR (newer.created_at = timers.created_at AND newer.id < timers.id))""")
+                initial_db.execute("PRAGMA user_version=6")
     database_path.chmod(0o600)
 
     password = app.config["APP_PASSWORD"]
@@ -272,8 +279,32 @@ def create_app(config=None):
     @app.get("/api/timers")
     @require_auth
     def list_timers():
-        rows = database().execute("SELECT * FROM timers ORDER BY created_at DESC, id").fetchall()
+        rows = database().execute(f"SELECT {TIMER_COLUMNS} FROM timers ORDER BY {TIMER_ORDER}").fetchall()
         return jsonify(timers=[timer_record(row) for row in rows])
+
+    @app.post("/api/timers/order")
+    @require_auth
+    def reorder_timers():
+        try:
+            ids = json_body().get("ids")
+            if (not isinstance(ids, list) or not all(isinstance(timer_id, str) for timer_id in ids)
+                    or len(set(ids)) != len(ids)):
+                raise ValueError("Expected a list of distinct timer IDs.")
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        requested = set(ids)
+        connection = database()
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = [row[0] for row in connection.execute(f"SELECT id FROM timers ORDER BY {TIMER_ORDER}")]
+            # Listed timers take the slots they occupy; timers another device added or a
+            # stale client omitted keep theirs. Unknown (deleted) IDs are ignored.
+            existing = set(current)
+            moved = iter([timer_id for timer_id in ids if timer_id in existing])
+            order = [next(moved) if timer_id in requested else timer_id for timer_id in current]
+            connection.executemany("UPDATE timers SET position=? WHERE id=?",
+                                   [(position, timer_id) for position, timer_id in enumerate(order)])
+        return "", 204
 
     @app.post("/api/timers")
     @require_auth
@@ -324,14 +355,17 @@ def create_app(config=None):
             if "id" in body:
                 receipt = connection.execute("INSERT OR IGNORE INTO offline_receipts VALUES (?)", (timer_id,))
                 if not receipt.rowcount:
-                    existing = connection.execute("SELECT * FROM timers WHERE id=?", (timer_id,)).fetchone()
+                    existing = connection.execute(f"SELECT {TIMER_COLUMNS} FROM timers WHERE id=?",
+                                                  (timer_id,)).fetchone()
                     if not existing:
                         return jsonify(error="Timer already deleted."), 410
                     if timer_record(existing) != timer:
                         return jsonify(error="This timer ID is already in use."), 409
                     return jsonify(timer=timer)
+            # New timers go first, as on the client that created them.
             inserted = connection.execute(
-                "INSERT INTO timers (id,title,created_at,ends_at,life) VALUES (?,?,?,?,?) "
+                "INSERT INTO timers (id,title,created_at,ends_at,life,position) "
+                "VALUES (?,?,?,?,?,(SELECT COALESCE(MIN(position), 0) - 1 FROM timers)) "
                 "ON CONFLICT(id) DO NOTHING",
                 (timer_id, timer["title"], timer["created_at"], timer["ends_at"],
                  json.dumps(timer["life"]) if "life" in timer else None)

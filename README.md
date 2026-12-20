@@ -96,6 +96,10 @@ The countdown multiplies the time until the target birthday at midnight UTC by t
 
 The grid shows the full target lifespan, with 52 cells per year. It starts with the lifetime shares of sleep (purple), meals (yellow), hygiene (blue) and screen time (pink), in that order. Each nonzero activity gets at least one cell. The remaining cells show available time: gray for elapsed, orange for the current week and green for the future. The red counters show independent totals of available weeks and days remaining, plus `HH:MM:SS` after whole days. They stop at zero.
 
+## Order
+
+New timers and calendars appear first. To reorder them, drag a card by its dotted handle (mouse or touch; hold near the top or bottom edge to scroll), or focus the handle and use the arrow keys. The order is saved on the server, shared with every device on the instance, and works offline like other changes.
+
 ## Full screen
 
 Choose **Plein écran** to show one timer at a time in dashboard order. Every 10 seconds the next timer slides in from the left, looping back to the first. Swipe left for the next timer or right for the previous one. Swiping works in both directions across the ends of the list and restarts the 10-second interval unless paused. **Pause** stops automatic rotation without stopping the countdown or swiping; **Reprendre** restarts it. Choose **Quitter** or press Escape to return to the dashboard. Browsers without fullscreen support use the available window instead.

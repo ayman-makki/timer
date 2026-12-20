@@ -74,7 +74,14 @@ h1{font-size:clamp(32px,3.55vw,54px);letter-spacing:-.035em;text-wrap:balance}
 .card-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .timer-title{font-size:21px;overflow-wrap:anywhere}
 .target-date{font-size:12px;color:var(--muted);margin:6px 0 0}
-.delete-button{color:var(--muted);background:none;display:grid;place-items:center;flex:none;border:0;border-radius:6px;width:36px;height:36px}
+.card-tools{display:flex;flex:none;gap:2px}
+.delete-button,.move-handle{color:var(--muted);background:none;display:grid;place-items:center;flex:none;border:0;border-radius:6px;width:36px;height:36px}
+.move-handle{cursor:grab;touch-action:none}
+.move-handle:hover{color:var(--gold);background:var(--soft)}
+.move-handle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round}
+.timer-card.dragging{opacity:.6;outline:1px dashed var(--gold);outline-offset:-1px}
+.timer-list:has(.dragging){user-select:none}
+.timer-card.dragging .move-handle{cursor:grabbing}
 .delete-button:hover{color:var(--red);background:#ffaba012}
 .delete-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .card-main{margin-top:18px}
@@ -177,7 +184,7 @@ html:has(#slideshow[open]){overflow:hidden}
 .slide-controls .button{background:var(--panel);color:inherit;border-color:var(--line)}
 .slide-controls .button:hover{background:var(--soft)}
 #stage .timer-list{display:block;position:relative;flex:1;overflow:hidden}
-#stage .delete-button,#stage .add-timer-card,#stage .timer-card::before,#stage .timer-card{display:none}
+#stage .card-tools,#stage .add-timer-card,#stage .timer-card::before,#stage .timer-card{display:none}
 #stage .timer-card{position:absolute;inset:0;flex-direction:column;justify-content:safe center;overflow-y:auto;padding:2vmin 4vw 6vmin;background:transparent;border:0;border-radius:0;text-align:center}
 #stage .timer-card.current{display:flex;touch-action:pan-y pinch-zoom;user-select:none}
 #stage .card-top{justify-content:center}

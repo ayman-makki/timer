@@ -98,6 +98,7 @@ class TimerTests(unittest.TestCase):
         with closing(sqlite3.connect(Path(self.storage.name) / "timers.sqlite3")) as db, db:
             db.execute("""UPDATE timers SET ends_at='2026-12-20T00:00:00.000Z',
                           life=json_remove(life, '$.screen_minutes') WHERE life IS NOT NULL""")
+            db.execute("ALTER TABLE timers DROP COLUMN position")
             db.execute("PRAGMA user_version=4")
         restarted = create_app(self.config).test_client()
         calendar["ends_at"] = "2062-12-20T00:00:00.000Z"
@@ -133,29 +134,50 @@ class TimerTests(unittest.TestCase):
 
     def test_fresh_database_uses_current_schema(self):
         with closing(sqlite3.connect(Path(self.storage.name) / "timers.sqlite3")) as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 5)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 6)
             self.assertEqual(
                 [row[1] for row in connection.execute("PRAGMA table_info(timers)")],
-                 ["id", "title", "created_at", "ends_at", "life"],
+                 ["id", "title", "created_at", "ends_at", "life", "position"],
             )
+
+    def test_order_is_shared_persisted_and_merged_with_concurrent_changes(self):
+        def titles():
+            return [timer["title"] for timer in self.client.get("/api/timers").json["timers"]]
+
+        created = {title: self.post("/api/timers", dict(title=title, minutes=1)).json["timer"]["id"]
+                   for title in ("A", "B", "C")}
+        self.assertEqual(titles(), ["C", "B", "A"])
+        # A stale client omits B and still lists a deleted timer: B keeps its slot.
+        response = self.post("/api/timers/order", dict(ids=[created["A"], "deleted", created["C"]]))
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(titles(), ["A", "B", "C"])
+        self.post("/api/timers", dict(title="D", minutes=1))
+        restarted = create_app(self.config).test_client()
+        self.assertEqual([timer["title"] for timer in restarted.get("/api/timers").json["timers"]],
+                         ["D", "A", "B", "C"])
+        for body in ({}, dict(ids="A"), dict(ids=[1]), dict(ids=[created["A"], created["A"]])):
+            with self.subTest(body=body):
+                self.assertEqual(self.post("/api/timers/order", body).status_code, 400)
+        self.assertEqual(self.client.post("/api/timers/order", json=dict(ids=[])).status_code, 403)
+        self.assertEqual(titles(), ["D", "A", "B", "C"])
 
     def test_future_database_version_is_rejected_without_changes(self):
         timer = self.post("/api/timers", {"title": "Keep me", "minutes": 1}).json["timer"]
         path = Path(self.storage.name) / "timers.sqlite3"
         with closing(sqlite3.connect(path)) as connection, connection:
-            connection.execute("PRAGMA user_version=6")
+            connection.execute("PRAGMA user_version=7")
             schema = connection.execute("SELECT sql FROM sqlite_master WHERE name='timers'").fetchone()[0]
         with self.assertRaisesRegex(RuntimeError, "newer application version"):
             create_app(self.config)
         with closing(sqlite3.connect(path)) as connection:
             connection.row_factory = sqlite3.Row
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 6)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 7)
             self.assertEqual(
                 connection.execute("SELECT sql FROM sqlite_master WHERE name='timers'").fetchone()[0],
                 schema,
             )
             self.assertEqual([dict(row) for row in connection.execute("SELECT * FROM timers")],
-                             [dict(**timer, life=None)])
+                             [dict(**timer, life=None, position=-1)])
 
     def test_invalid_input_cannot_create_timers(self):
         cases = [[], {"title": "Empty"}, {"title": " ", "minutes": 1},
@@ -251,12 +273,14 @@ class LegacyMigrationTests(unittest.TestCase):
 
     def test_legacy_timers_persist_across_migration_and_restarts(self):
         client = create_app(self.config).test_client()
-        self.assertCountEqual(client.get("/api/timers").json["timers"], self.expected)
+        # Equal start times fall back to ID order when positions are first numbered.
+        self.assertEqual(client.get("/api/timers").json["timers"],
+                         sorted(self.expected, key=lambda timer: timer["id"]))
         with closing(sqlite3.connect(self.path)) as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 5)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 6)
             self.assertEqual(
                 [row[1] for row in connection.execute("PRAGMA table_info(timers)")],
-                 ["id", "title", "created_at", "ends_at", "life"],
+                 ["id", "title", "created_at", "ends_at", "life", "position"],
             )
 
         created = client.post("/api/timers",
@@ -274,7 +298,7 @@ class LegacyMigrationTests(unittest.TestCase):
 
         class FailingConnection(sqlite3.Connection):
             def execute(self, sql, *args, **kwargs):
-                if sql == "PRAGMA user_version=5":
+                if sql == "PRAGMA user_version=6":
                     raise sqlite3.OperationalError("Injected migration failure")
                 return super().execute(sql, *args, **kwargs)
 

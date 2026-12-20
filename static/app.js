@@ -274,8 +274,22 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
         remove.append(trash);
         remove.type = "button";
         remove.addEventListener("click", () => openDelete(timer.id));
-        top.append(heading, remove);
-        card = { element, title, target, remove, clock: createClock(Boolean(timer.life)) };
+        const move = node("button", "move-handle");
+        const grip = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        grip.setAttribute("viewBox", "0 0 24 24");
+        grip.setAttribute("aria-hidden", "true");
+        const dots = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        dots.setAttribute("d", "M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01");
+        grip.append(dots);
+        move.append(grip);
+        move.type = "button";
+        move.title = "Glisser pour déplacer · flèches du clavier";
+        bindMove(move, element);
+        const tools = node("div", "card-tools");
+        tools.append(move, remove);
+        top.append(heading, tools);
+        element.dataset.id = timer.id;
+        card = { element, title, target, remove, move, clock: createClock(Boolean(timer.life)) };
         element.append(top);
         if (timer.life) {
           element.classList.add("life-card");
@@ -296,11 +310,96 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
       card.title.textContent = timer.title;
       if (!card.life) card.target.textContent = `Le ${dateFormat.format(new Date(timer.ends_at))} · heure locale`;
       card.remove.setAttribute("aria-label", `Supprimer ${timer.title}`);
+      card.move.setAttribute("aria-label", `Déplacer ${timer.title}`);
     }
     $("timer-count").textContent = formatWhole(timers.length);
     $("fullscreen").hidden = timers.length === 0;
     if (slideshow.open) syncSlides();
     tick();
+  }
+
+  // The landing page order is the timers order, which the slideshow follows.
+  function cardOrder() {
+    return Array.from($("timers").children, (element) => element.dataset.id).filter(Boolean);
+  }
+
+  function commitOrder() {
+    const ids = cardOrder();
+    if (ids.every((id, index) => id === timers[index]?.id)) return;
+    changeTimer({ order: ids }).catch((error) => {
+      setError("list-error", error.message);
+      renderCards();
+    });
+  }
+
+  function moveCard(element, target, before) {
+    if ((before ? target.previousElementSibling : target.nextElementSibling) === element) return;
+    target.parentElement.insertBefore(element, before ? target : target.nextElementSibling);
+  }
+
+  function dragTo(element, event) {
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(".timer-card");
+    if (!target || target === element || target.parentElement !== element.parentElement) return;
+    const box = target.getBoundingClientRect();
+    // Cards side by side swap horizontally; full-width calendars and stacked cards vertically.
+    const sameRow = Math.abs(box.top - element.getBoundingClientRect().top) < 2;
+    moveCard(element, target, sameRow ? event.clientX < box.left + box.width / 2 : event.clientY < box.top + box.height / 2);
+  }
+
+  function bindMove(handle, element) {
+    handle.addEventListener("pointerdown", (start) => {
+      if (!start.isPrimary || start.button !== 0) return;
+      start.preventDefault();
+      element.classList.add("dragging");
+      let last = start;
+      // Holding the pointer near an edge keeps scrolling, to reach past tall calendars.
+      let frame = requestAnimationFrame(function scroll() {
+        const edge = last.clientY < 64 ? -1 : last.clientY > innerHeight - 64 ? 1 : 0;
+        if (edge && last !== start) {
+          scrollBy(0, edge * 14);
+          dragTo(element, last);
+        }
+        frame = requestAnimationFrame(scroll);
+      });
+      // Moving the card in the DOM releases pointer capture, so follow the pointer on the window.
+      const move = (event) => {
+        if (event.pointerId !== start.pointerId) return;
+        last = event;
+        dragTo(element, event);
+      };
+      const end = (event) => {
+        if (event.pointerId !== start.pointerId) return;
+        cancelAnimationFrame(frame);
+        removeEventListener("pointermove", move);
+        removeEventListener("pointerup", end);
+        removeEventListener("pointercancel", end);
+        element.classList.remove("dragging");
+        commitOrder();
+      };
+      addEventListener("pointermove", move);
+      addEventListener("pointerup", end);
+      addEventListener("pointercancel", end);
+    });
+    handle.addEventListener("keydown", (event) => {
+      const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const target = step < 0 ? element.previousElementSibling : element.nextElementSibling;
+      if (!target?.dataset.id) return;
+      moveCard(element, target, step < 0);
+      handle.focus();
+      const ids = cardOrder();
+      announce(`Position ${ids.indexOf(element.dataset.id) + 1} sur ${ids.length}.`);
+      commitOrder();
+    });
+  }
+
+  // Listed timers take the slots they occupy; others keep theirs, as on the server.
+  function mergeOrder(list, ids) {
+    const requested = new Set(ids);
+    const byId = new Map(list.map((timer) => [timer.id, timer]));
+    const moved = ids.filter((id) => byId.has(id)).values();
+    return list.map((timer) => (requested.has(timer.id) ? byId.get(moved.next().value) : timer));
   }
 
   const slideshow = $("slideshow");
@@ -432,6 +531,10 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
       } catch (error) {
         if (error.status !== 410) throw error; // A prior replay succeeded and was since deleted.
       }
+      return;
+    }
+    if (change.order) {
+      await api("/api/timers/order", { method: "POST", body: JSON.stringify({ ids: change.order }) });
       return;
     }
     try {
@@ -594,11 +697,12 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
     return { id, title: data.title, created_at: now.toISOString(), ends_at: end.toISOString() };
   }
 
-  async function changeTimer(id, data) {
+  // change: { create: data }, { id } to delete, or { order: ids }.
+  async function changeTimer(change) {
     const epoch = sessionEpoch;
     if (!storageAvailable || !crypto.randomUUID) {
       // Online-only browsers can still use the original server API.
-      await sendChange({ id, create: data });
+      await sendChange(change);
       if (refreshPending) await refreshPending;
       await refreshTimers();
       return;
@@ -607,14 +711,20 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
       if (!authenticated || sessionEpoch !== epoch) return;
       const state = snapshot() || { timers, pending: [], protectedSpace };
       if (state.locked) { showLogin(); return; }
-      if (data) {
+      if (change.create) {
+        const data = change.create;
         const timer = localTimer(data, crypto.randomUUID().replaceAll("-", ""));
         state.timers.unshift(timer);
         state.pending.push({ id: timer.id, create: { ...data, id: timer.id, created_at: timer.created_at } });
+      } else if (change.order) {
+        state.timers = mergeOrder(state.timers, change.order);
+        // The newest order supersedes unsent ones; sync then skips acknowledging a replaced one.
+        state.pending = state.pending.filter((item) => !item.order);
+        state.pending.push({ id: `order-${crypto.randomUUID()}`, order: change.order });
       } else {
-        state.timers = state.timers.filter((timer) => timer.id !== id);
-        state.pending = state.pending.filter((item) => item.id !== id);
-        state.pending.push({ id });
+        state.timers = state.timers.filter((timer) => timer.id !== change.id);
+        state.pending = state.pending.filter((item) => item.id !== change.id);
+        state.pending.push({ id: change.id });
       }
       // Persist both the visible list and the outbox in one write before acknowledging.
       saveSnapshot(state);
@@ -695,7 +805,7 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
       button.disabled = close.disabled = true;
       const epoch = sessionEpoch;
       try {
-        await changeTimer(null, data);
+        await changeTimer({ create: data });
         if (!authenticated || epoch !== sessionEpoch) return;
         form.reset();
         dialog.close();
@@ -723,7 +833,7 @@ import { availableLifetime, createLifeView, dailyMinutes, formatMinutes, lifeDea
     $("delete-cancel").disabled = true;
     const epoch = sessionEpoch;
     try {
-      await changeTimer(id);
+      await changeTimer({ id });
       if (!authenticated || epoch !== sessionEpoch) return;
       $("delete-dialog").close();
       $("new-timer").focus();
